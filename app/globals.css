@@ -1,0 +1,425 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark mode: `.dark` on <html>, set by the theme toggle (defaults to the system setting). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  /* Finding severities */
+  --color-high: var(--high);
+  --color-medium: var(--medium);
+  --color-low: var(--low);
+  --color-code: var(--code);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * Palette: cool neutral greys with one calm blue accent, like a code editor.
+ * Low chroma on purpose: nothing glossy. Severity colors are only used for findings.
+ */
+:root {
+  --background: oklch(0.985 0.002 260);
+  --foreground: oklch(0.21 0.008 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.008 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.008 265);
+  --primary: oklch(0.52 0.14 262);
+  --primary-foreground: oklch(0.985 0.003 260);
+  --secondary: oklch(0.955 0.004 260);
+  --secondary-foreground: oklch(0.21 0.008 265);
+  --muted: oklch(0.955 0.004 260);
+  --muted-foreground: oklch(0.5 0.012 262);
+  --accent: oklch(0.95 0.02 262);
+  --accent-foreground: oklch(0.4 0.11 262);
+  --destructive: oklch(0.56 0.19 27);
+  --border: oklch(0.905 0.005 260);
+  --input: oklch(0.88 0.006 260);
+  --ring: oklch(0.62 0.11 262);
+  --high: oklch(0.57 0.19 27);
+  --medium: oklch(0.66 0.14 65);
+  --low: oklch(0.58 0.07 250);
+  /* Code surfaces (editor, code blocks) */
+  --code: oklch(0.975 0.003 260);
+  --chart-1: oklch(0.52 0.14 262);
+  --chart-2: oklch(0.62 0.1 262);
+  --chart-3: oklch(0.72 0.07 262);
+  --chart-4: oklch(0.66 0.14 65);
+  --chart-5: oklch(0.5 0.012 262);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.975 0.003 260);
+  --sidebar-foreground: oklch(0.21 0.008 265);
+  --sidebar-primary: oklch(0.52 0.14 262);
+  --sidebar-primary-foreground: oklch(0.985 0.003 260);
+  --sidebar-accent: oklch(0.955 0.004 260);
+  --sidebar-accent-foreground: oklch(0.21 0.008 265);
+  --sidebar-border: oklch(0.905 0.005 260);
+  --sidebar-ring: oklch(0.62 0.11 262);
+  --scrollbar-thumb: oklch(0.5 0.012 262 / 28%);
+  --scrollbar-thumb-hover: oklch(0.5 0.012 262 / 50%);
+
+  /* Syntax colors (Lezer class names, used by the editor and static code blocks) */
+  --syntax-keyword: oklch(0.5 0.15 300);
+  --syntax-string: oklch(0.5 0.12 150);
+  --syntax-number: oklch(0.55 0.13 50);
+  --syntax-comment: oklch(0.6 0.01 262);
+  --syntax-function: oklch(0.5 0.14 262);
+  --syntax-type: oklch(0.52 0.1 200);
+  --syntax-tag: oklch(0.52 0.16 25);
+  --syntax-property: oklch(0.45 0.06 240);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.16 0.006 265);
+  --foreground: oklch(0.93 0.004 260);
+  --card: oklch(0.195 0.007 265);
+  --card-foreground: oklch(0.93 0.004 260);
+  --popover: oklch(0.215 0.008 265);
+  --popover-foreground: oklch(0.93 0.004 260);
+  --primary: oklch(0.72 0.12 262);
+  --primary-foreground: oklch(0.18 0.03 262);
+  --secondary: oklch(0.235 0.008 265);
+  --secondary-foreground: oklch(0.93 0.004 260);
+  --muted: oklch(0.235 0.008 265);
+  --muted-foreground: oklch(0.7 0.01 262);
+  --accent: oklch(0.26 0.03 262);
+  --accent-foreground: oklch(0.85 0.07 262);
+  --destructive: oklch(0.68 0.16 25);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.6 0.1 262);
+  --high: oklch(0.7 0.16 25);
+  --medium: oklch(0.79 0.13 75);
+  --low: oklch(0.72 0.07 245);
+  --code: oklch(0.18 0.007 265);
+  --chart-1: oklch(0.72 0.12 262);
+  --chart-2: oklch(0.62 0.1 262);
+  --chart-3: oklch(0.52 0.08 262);
+  --chart-4: oklch(0.79 0.13 75);
+  --chart-5: oklch(0.7 0.01 262);
+  --sidebar: oklch(0.195 0.007 265);
+  --sidebar-foreground: oklch(0.93 0.004 260);
+  --sidebar-primary: oklch(0.72 0.12 262);
+  --sidebar-primary-foreground: oklch(0.18 0.03 262);
+  --sidebar-accent: oklch(0.235 0.008 265);
+  --sidebar-accent-foreground: oklch(0.93 0.004 260);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.6 0.1 262);
+  --scrollbar-thumb: oklch(0.7 0.01 262 / 22%);
+  --scrollbar-thumb-hover: oklch(0.7 0.01 262 / 42%);
+
+  --syntax-keyword: oklch(0.76 0.12 305);
+  --syntax-string: oklch(0.78 0.11 150);
+  --syntax-number: oklch(0.8 0.11 60);
+  --syntax-comment: oklch(0.58 0.01 262);
+  --syntax-function: oklch(0.78 0.1 255);
+  --syntax-type: oklch(0.8 0.08 195);
+  --syntax-tag: oklch(0.75 0.13 25);
+  --syntax-property: oklch(0.82 0.04 240);
+}
+
+/* Hide a scrollbar but keep scrolling (e.g. horizontal chip rows). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+
+  /* Custom scrollbars: standard properties (Chrome, Edge, Firefox)... */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  /* ...and WebKit pseudo-elements (Safari). */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+}
+
+/* ───────── Syntax highlighting (Lezer's classHighlighter) ───────── */
+.tok-keyword,
+.tok-operatorKeyword,
+.tok-controlKeyword,
+.tok-definitionKeyword,
+.tok-moduleKeyword,
+.tok-modifier {
+  color: var(--syntax-keyword);
+}
+.tok-string,
+.tok-string2,
+.tok-regexp,
+.tok-special {
+  color: var(--syntax-string);
+}
+.tok-number,
+.tok-bool,
+.tok-atom,
+.tok-null {
+  color: var(--syntax-number);
+}
+.tok-comment,
+.tok-lineComment,
+.tok-blockComment {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+.tok-variableName.tok-definition,
+.tok-function {
+  color: var(--syntax-function);
+}
+.tok-typeName,
+.tok-className,
+.tok-namespace {
+  color: var(--syntax-type);
+}
+.tok-tagName,
+.tok-angleBracket {
+  color: var(--syntax-tag);
+}
+.tok-propertyName,
+.tok-attributeName {
+  color: var(--syntax-property);
+}
+.tok-invalid {
+  color: var(--destructive);
+}
+
+/* ───────── CodeMirror (detector editor and compare view) ───────── */
+.cm-editor {
+  height: 100%;
+  font-size: 13px;
+  background: transparent;
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-scroller {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  line-height: 1.6;
+}
+.cm-gutters {
+  background: var(--code) !important;
+  border-right: 1px solid var(--border) !important;
+  color: var(--muted-foreground) !important;
+}
+.cm-activeLineGutter {
+  background: color-mix(in oklch, var(--foreground) 6%, transparent) !important;
+  color: var(--foreground) !important;
+}
+.cm-activeLine {
+  background: color-mix(in oklch, var(--foreground) 3.5%, transparent) !important;
+}
+.cm-content {
+  caret-color: var(--foreground);
+}
+.cm-cursor {
+  border-left-color: var(--foreground) !important;
+}
+.cm-selectionBackground,
+.cm-focused .cm-selectionBackground,
+.cm-content ::selection {
+  background: color-mix(in oklch, var(--primary) 24%, transparent) !important;
+}
+.cm-matchingBracket {
+  background: color-mix(in oklch, var(--primary) 18%, transparent);
+  outline: 1px solid color-mix(in oklch, var(--primary) 40%, transparent);
+}
+.cm-placeholder {
+  color: var(--muted-foreground);
+}
+
+/* Findings: underline + gutter dot in the severity color */
+.cm-lintRange-error {
+  background-image: none !important;
+  text-decoration: underline wavy var(--high);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  background-color: color-mix(in oklch, var(--high) 9%, transparent);
+}
+.cm-lintRange-warning {
+  background-image: none !important;
+  text-decoration: underline wavy var(--medium);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  background-color: color-mix(in oklch, var(--medium) 10%, transparent);
+}
+.cm-lintRange-info {
+  background-image: none !important;
+  text-decoration: underline wavy var(--low);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  background-color: color-mix(in oklch, var(--low) 9%, transparent);
+}
+.cm-lint-marker {
+  width: 0.55em !important;
+  height: 0.55em !important;
+  border-radius: 9999px;
+  content: none !important;
+  margin-top: 0.45em;
+}
+.cm-lint-marker-error {
+  background: var(--high);
+}
+.cm-lint-marker-warning {
+  background: var(--medium);
+}
+.cm-lint-marker-info {
+  background: var(--low);
+}
+.cm-gutter-lint {
+  width: 1.1em;
+}
+.cm-tooltip {
+  border: 1px solid var(--border) !important;
+  background: var(--popover) !important;
+  color: var(--popover-foreground);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 8%);
+  overflow: hidden;
+}
+.cm-tooltip-lint {
+  font-family: var(--font-sans), ui-sans-serif, sans-serif;
+  font-size: 12.5px;
+  max-width: 28rem;
+  padding: 0;
+}
+.cm-diagnostic {
+  padding: 0.5rem 0.75rem !important;
+  border-left-width: 3px !important;
+  margin-left: 0 !important;
+}
+.cm-diagnostic-error {
+  border-left-color: var(--high) !important;
+}
+.cm-diagnostic-warning {
+  border-left-color: var(--medium) !important;
+}
+.cm-diagnostic-info {
+  border-left-color: var(--low) !important;
+}
+.cm-diagnosticAction {
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+  border-radius: calc(var(--radius) * 0.8);
+  padding: 0.1rem 0.5rem !important;
+  font-weight: 500;
+  margin-left: 0.5rem !important;
+}
+.cm-diagnosticSource {
+  display: none;
+}
+.cm-diagnostic-title {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-weight: 600;
+}
+.cm-diagnostic code {
+  border-radius: calc(var(--radius) * 0.5);
+  background: var(--muted);
+  padding: 0 0.25rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+/* Compare view */
+.cm-mergeView {
+  height: 100%;
+  overflow: auto;
+}
+.cm-mergeView .cm-editor {
+  height: auto;
+}
+.cm-merge-a .cm-changedLine,
+.cm-deletedChunk {
+  background: color-mix(in oklch, var(--high) 9%, transparent) !important;
+}
+.cm-merge-b .cm-changedLine,
+.cm-insertedLine {
+  background: color-mix(in oklch, oklch(0.65 0.15 150) 12%, transparent) !important;
+}
+.cm-merge-a .cm-changedText,
+.cm-deletedChunk .cm-deletedText {
+  background: color-mix(in oklch, var(--high) 22%, transparent) !important;
+}
+.cm-merge-b .cm-changedText {
+  background: color-mix(in oklch, oklch(0.65 0.15 150) 28%, transparent) !important;
+}
+.cm-merge-spacer {
+  background: var(--muted) !important;
+}
