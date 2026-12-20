@@ -2,19 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, WandSparkles } from "lucide-react";
 import { Container } from "@/components/container";
+import { GitHubMark } from "@/components/github-mark";
 import { MemberAvatar } from "@/components/member-avatar";
 import { Section } from "@/components/section";
 import { SeverityDot } from "@/components/severity";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { antiPatterns } from "@/content/anti-patterns";
-import { site } from "@/content/site";
+import { repoLink, site } from "@/content/site";
 import { team } from "@/content/team";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/team",
   title: "Team",
   description: `The four members of the ${site.course} group behind the Anti-Pattern Detector.`,
-};
+});
 
 const fixable = antiPatterns.filter((pattern) => pattern.autoFix).length;
 
@@ -61,7 +64,7 @@ export default function TeamPage() {
                     <a
                       href={member.github}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                     >
                       GitHub
@@ -89,7 +92,16 @@ export default function TeamPage() {
                       </li>
                     ))}
                 </ul>
-                <p className="mt-4 font-mono text-xs text-muted-foreground">lib/rules/{member.id}/</p>
+                <a
+                  href={repoLink(`lib/rules/${member.id}`, "folder")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-1.5 self-start font-mono text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <GitHubMark className="size-3.5" />
+                  lib/rules/{member.id}/
+                  <span className="sr-only">(source code on GitHub, opens in a new tab)</span>
+                </a>
               </li>
             ))}
           </ul>

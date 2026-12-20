@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeWatcher } from "@/components/theme-watcher";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { site } from "@/content/site";
+import { team } from "@/content/team";
+import { siteUrl } from "@/lib/site-url";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -18,11 +20,44 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: site.name,
+    default: site.title,
     template: `%s · ${site.name}`,
   },
   description: site.description,
+  applicationName: site.name,
+  authors: team.map((member) => ({ name: member.name, url: member.github })),
+  keywords: [
+    "anti-patterns",
+    "code smells",
+    "JavaScript code smells",
+    "React code smells",
+    "static analysis",
+    "refactoring",
+    "software re-engineering",
+    "COMSATS",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: site.name,
+    title: site.title,
+    description: site.description,
+    url: "/",
+    locale: "en_PK",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: site.title,
+    description: site.description,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f9fafb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0d10" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

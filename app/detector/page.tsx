@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { DetectorLoader } from "@/components/detector/detector-loader";
 import { SiteHeader } from "@/components/site-header";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/detector",
   title: "Detector",
   description: "Paste or upload JavaScript and React code to find 20 anti-patterns and fix them with one click.",
-};
+});
 
 export default function DetectorPage() {
   return (

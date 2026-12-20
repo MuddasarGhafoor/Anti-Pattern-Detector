@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Hand, WandSparkles } from "lucide-react";
 import { CodeBlock } from "@/components/code/code-block";
 import { Container } from "@/components/container";
+import { GitHubMark } from "@/components/github-mark";
 import { InlineCode } from "@/components/inline-code";
 import { MemberAvatar } from "@/components/member-avatar";
 import { SeverityLabel } from "@/components/severity";
@@ -11,9 +12,11 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { antiPatternById, antiPatternIds, antiPatterns, type AntiPatternId } from "@/content/anti-patterns";
+import { repoLink } from "@/content/site";
 import { memberById } from "@/content/team";
 import { analyze, fixAll } from "@/lib/detector/analyze";
 import { defaultSettings } from "@/lib/detector/settings";
+import { pageMetadata } from "@/lib/metadata";
 import { marksFromFindings } from "@/lib/marks";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +33,7 @@ function find(slug: string) {
 export async function generateMetadata({ params }: PageProps<"/anti-patterns/[slug]">): Promise<Metadata> {
   const pattern = find((await params).slug);
   if (!pattern) return {};
-  return { title: pattern.name, description: pattern.summary.replace(/`/g, "") };
+  return pageMetadata({ path: `/anti-patterns/${pattern.id}`, title: pattern.name, description: pattern.summary.replace(/`/g, "") });
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
@@ -47,6 +50,7 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
   if (!pattern) notFound();
 
   const member = memberById[pattern.owner];
+  const rulePath = `lib/rules/${pattern.owner}/${pattern.id}.ts`;
   const fileName = `${pattern.id}.${pattern.category === "React" ? "jsx" : "js"}`;
   // Only this anti-pattern: its findings in the example, and only its fixes.
   const onlyThis = { ...defaultSettings, disabled: antiPatternIds.filter((id) => id !== pattern.id) };
@@ -112,6 +116,17 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
                 <p className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">
                   <InlineCode text={pattern.detection} />
                 </p>
+                <a
+                  href={repoLink(rulePath)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <GitHubMark className="size-3.5" />
+                  {rulePath}
+                  <ArrowUpRight className="size-3.5" />
+                  <span className="sr-only">(rule source code on GitHub, opens in a new tab)</span>
+                </a>
               </Block>
 
               <Block title="How to fix it">

@@ -9,11 +9,13 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { antiPatterns } from "@/content/anti-patterns";
 import { team } from "@/content/team";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/anti-patterns",
   title: "Anti-patterns",
   description: "The 20 JavaScript and React anti-patterns the detector finds, with examples, explanations and fixes.",
-};
+});
 
 const fixable = antiPatterns.filter((pattern) => pattern.autoFix).length;
 

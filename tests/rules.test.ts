@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { antiPatternIds, antiPatterns, type AntiPatternId } from "@/content/anti-patterns";
 import { cleanSample, memberSamples, samples, tourSample } from "@/content/samples";
@@ -29,6 +30,11 @@ describe("rule registry", () => {
       antiPatterns.map((pattern) => pattern.id),
       [...antiPatternIds],
     );
+  });
+  it("keeps each rule at lib/rules/<member>/<id>.ts (the site links to it on GitHub)", () => {
+    for (const pattern of antiPatterns) {
+      assert.ok(existsSync(`lib/rules/${pattern.owner}/${pattern.id}.ts`), `${pattern.owner}/${pattern.id}.ts is missing`);
+    }
   });
 });
 

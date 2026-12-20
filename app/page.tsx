@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check, WandSparkles } from "lucide-react";
 import { CodeBlock } from "@/components/code/code-block";
@@ -17,6 +18,9 @@ import { analyze, fixAll } from "@/lib/detector/analyze";
 import { plainMessage } from "@/lib/detector/report";
 import { marksFromFindings } from "@/lib/marks";
 import { cn } from "@/lib/utils";
+
+// The title, description and link preview come from the layout.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const fixableCount = antiPatterns.filter((pattern) => pattern.autoFix).length;
 
