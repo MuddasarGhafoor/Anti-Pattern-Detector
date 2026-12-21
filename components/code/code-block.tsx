@@ -11,6 +11,8 @@ type CodeBlockProps = {
   /** "added" / "removed" backgrounds for before/after views. */
   tone?: "default" | "removed" | "added";
   title?: string;
+  /** Line numbers on the left (off for short snippets in narrow spaces). */
+  numbers?: boolean;
   className?: string;
 };
 
@@ -24,7 +26,7 @@ const dotTone: Record<Severity, string> = { high: "bg-high", medium: "bg-medium"
 const rank: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
 /** Static, server-rendered code with line numbers, syntax colors and optional finding marks. */
-export function CodeBlock({ code, marks, tone = "default", title, className }: CodeBlockProps) {
+export function CodeBlock({ code, marks, tone = "default", title, numbers = true, className }: CodeBlockProps) {
   // A file's final line break would show as an empty numbered line.
   const lines = highlightLines(code.replace(/\n$/, ""));
 
@@ -53,14 +55,18 @@ export function CodeBlock({ code, marks, tone = "default", title, className }: C
             return (
               <span key={number} className="contents">
                 <span className={cn("flex pr-4", mark && markTone[mark.severity])}>
-                  <span
-                    className={cn(
-                      "w-11 shrink-0 border-l-2 border-transparent pr-3 text-right text-muted-foreground/70 select-none",
-                      mark && "font-medium",
-                    )}
-                  >
-                    {number}
-                  </span>
+                  {numbers ? (
+                    <span
+                      className={cn(
+                        "w-11 shrink-0 border-l-2 border-transparent pr-3 text-right text-muted-foreground/70 select-none",
+                        mark && "font-medium",
+                      )}
+                    >
+                      {number}
+                    </span>
+                  ) : (
+                    <span aria-hidden className="w-4 shrink-0" />
+                  )}
                   <span className="whitespace-pre">
                     {tokens.length ? tokens.map((token, i) => <span key={i} className={token.className || undefined}>{token.text}</span>) : " "}
                   </span>

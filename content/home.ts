@@ -44,7 +44,7 @@ export const steps = [
   },
   {
     title: "Refactor and compare",
-    text: "Fix one finding or all of them at once, then compare the original and the refactored code side by side.",
+    text: "Fix one finding or all of them at once, follow a step-by-step guide for the rest, then compare the code and open the quality report.",
   },
 ];
 
@@ -67,7 +67,7 @@ export const internals = [
   },
   {
     title: "One file per anti-pattern",
-    text: "The 20 rules live in lib/rules, in one folder per member, each with its own detection and fix. Where a fix needs a person's judgement, the rule explains it instead.",
+    text: "The 20 rules live in lib/rules, in one folder per member, each with its own detection and fix. Where a fix needs a person's judgement, the rule writes a step-by-step guide for your code instead.",
   },
   {
     title: "Tested",

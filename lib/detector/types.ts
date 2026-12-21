@@ -22,6 +22,27 @@ export type Fix = {
   guess?: boolean;
 };
 
+/** One step of a refactoring guide. */
+export type GuideStep = {
+  title: string;
+  /** What to do; text in backticks renders as code. */
+  text: string;
+  /** Suggested code for the step. */
+  code?: string;
+  /** The part of the user's code the step is about (character offsets), for "Show in code". */
+  at?: { from: number; to: number };
+};
+
+/**
+ * A step-by-step refactoring for a finding that has no automatic fix, written for the user's own
+ * code (its names and lines).
+ */
+export type Guide = {
+  /** Stays the same while the user edits (rule + what it's about), so the detector can tell when the finding is gone. */
+  id: string;
+  steps: GuideStep[];
+};
+
 /** What a rule reports. Line numbers are worked out from the offsets unless given. */
 export type RuleHit = {
   message: string;
@@ -32,6 +53,8 @@ export type RuleHit = {
   line?: number;
   endLine?: number;
   fix?: Fix;
+  /** Step-by-step instructions, for anti-patterns that are fixed by hand. */
+  guide?: Guide;
 };
 
 export type Finding = {
@@ -44,6 +67,7 @@ export type Finding = {
   line: number;
   endLine: number;
   fix?: Fix;
+  guide?: Guide;
 };
 
 export type ParserLanguage = "javascript" | "typescript";

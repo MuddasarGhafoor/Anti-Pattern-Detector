@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Hand, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Hand, ListChecks, WandSparkles } from "lucide-react";
 import { CodeBlock } from "@/components/code/code-block";
 import { Container } from "@/components/container";
 import { GitHubMark } from "@/components/github-mark";
@@ -57,6 +57,8 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
   const result = analyze(pattern.bad, { settings: onlyThis, fileName });
   const findings = result.ok ? result.findings : [];
   const fixed = pattern.autoFix ? await fixAll(pattern.bad, { settings: onlyThis, fileName }) : null;
+  // Fixed by hand: the guide the detector shows for the example above.
+  const guide = pattern.autoFix ? null : (findings.find((finding) => finding.guide)?.guide ?? null);
 
   const index = antiPatternIds.indexOf(pattern.id);
   const previous = index > 0 ? antiPatternById[antiPatternIds[index - 1]] : null;
@@ -142,11 +144,46 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
                     {pattern.autoFix ? (
                       <InlineCode text={pattern.autoFix} />
                     ) : (
-                      "Fixing it needs a design decision (what to split, rename or move), so the detector explains it and leaves the change to you."
+                      "Fixing it needs a design decision (what to split, rename or move), so the detector gives you a step-by-step guide written for your own code instead."
                     )}
                   </p>
                 </div>
               </Block>
+
+              {guide && (
+                <Block title="Step by step">
+                  <p className="max-w-2xl text-sm text-pretty text-muted-foreground">
+                    <ListChecks className="mr-1.5 inline size-4 align-[-3px]" />
+                    The guide the detector shows for the example above. With your own code, the steps use your names and line
+                    numbers, and you can tick them off as you go.
+                  </p>
+                  <ol className="max-w-2xl">
+                    {guide.steps.map((step, index) => (
+                      <li key={step.title} className="relative flex gap-4 pb-7 last:pb-0">
+                        {index < guide.steps.length - 1 && (
+                          <span aria-hidden className="absolute top-8 bottom-1 left-3.5 w-px -translate-x-1/2 bg-border" />
+                        )}
+                        <span
+                          aria-hidden
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-xs text-muted-foreground"
+                        >
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <h3 className="font-medium">
+                            <span className="sr-only">Step {index + 1}: </span>
+                            {step.title}
+                          </h3>
+                          <p className="mt-1 text-sm leading-relaxed text-pretty text-muted-foreground">
+                            <InlineCode text={step.text} />
+                          </p>
+                          {step.code && <CodeBlock code={step.code} numbers={false} className="mt-3" />}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </Block>
+              )}
 
               {fixed && fixed.code !== pattern.bad && (
                 <Block title="What the automatic fix produces">

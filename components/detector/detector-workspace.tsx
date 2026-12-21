@@ -10,8 +10,10 @@ import { sampleById, samples, tourSample, type Sample } from "@/content/samples"
 import { CodeEditor, type CodeEditorHandle } from "@/components/detector/code-editor";
 import { CompareView } from "@/components/detector/compare-view";
 import { ExamplesMenu } from "@/components/detector/examples-menu";
+import { GuidePanel, type GuideStatus, type OpenGuide } from "@/components/detector/guide-panel";
 import { ResultsPanel, type MemberFilter } from "@/components/detector/results-panel";
 import { SettingsDialog } from "@/components/detector/settings-dialog";
+import { useActivityLog, type Arrival, type PendingChange } from "@/components/detector/use-activity-log";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -20,11 +22,13 @@ import { analyze, applyFix, fixAll } from "@/lib/detector/analyze";
 import { buildReport, plainMessage } from "@/lib/detector/report";
 import { normalizeSettings, type DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding } from "@/lib/detector/types";
-import { readJSON, writeJSON } from "@/lib/storage";
+import { hashCode, type NewEvent } from "@/lib/activity";
+import { readProgress, writeProgress } from "@/lib/guide-progress";
+import { readJSON, storageKeys, writeJSON } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
-const CODE_KEY = "apd-code";
-const SETTINGS_KEY = "apd-settings";
+const CODE_KEY = storageKeys.code;
+const SETTINGS_KEY = storageKeys.settings;
 const MAX_FILE_BYTES = 512 * 1024;
 const ACCEPTED = ".js,.jsx,.ts,.tsx,.mjs,.cjs,.mts,.cts";
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/i;
@@ -44,7 +48,11 @@ type Initial = {
   example: Sample | null;
   /** The user's own saved code that a `?example=` link replaced. */
   replaced: { code: string; fileName: string } | null;
+  /** Where the code came from, for the activity history. */
+  arrival: Arrival;
 };
+
+const exampleLabel = (sample: Sample) => `Loaded the “${sample.title}” example`;
 
 function loadInitial(exampleId: string | null): Initial {
   const saved = readJSON(CODE_KEY) as { code?: unknown; fileName?: unknown } | null;
@@ -54,10 +62,30 @@ function loadInitial(exampleId: string | null): Initial {
 
   if (example) {
     const own = savedCode !== null && savedCode.trim() !== "" && !samples.some((sample) => sample.code === savedCode);
-    return { code: example.code, fileName: example.fileName, example, replaced: own ? { code: savedCode, fileName: savedName } : null };
+    return {
+      code: example.code,
+      fileName: example.fileName,
+      example,
+      replaced: own ? { code: savedCode, fileName: savedName } : null,
+      arrival: { source: "example", label: exampleLabel(example), fresh: true },
+    };
   }
-  if (savedCode !== null) return { code: savedCode, fileName: savedName, example: null, replaced: null };
-  return { code: tourSample.code, fileName: tourSample.fileName, example: null, replaced: null };
+  if (savedCode !== null) {
+    return {
+      code: savedCode,
+      fileName: savedName,
+      example: null,
+      replaced: null,
+      arrival: { source: "saved", label: "Code saved in this browser", fresh: false },
+    };
+  }
+  return {
+    code: tourSample.code,
+    fileName: tourSample.fileName,
+    example: null,
+    replaced: null,
+    arrival: { source: "example", label: exampleLabel(tourSample), fresh: false },
+  };
 }
 
 /** Tooltip text for a diagnostic: the anti-pattern's name, then the message with `code` spans. */
@@ -114,20 +142,35 @@ export function DetectorWorkspace() {
   const [pending, setPending] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  /** The step-by-step guide shown in place of the findings, and the steps ticked off in it. */
+  const [guide, setGuide] = useState<OpenGuide | null>(null);
+  const [guideDone, setGuideDone] = useState<string[]>([]);
 
   const editor = useRef<CodeEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // Latest values for callbacks that run later (async fixes, toasts, editor actions).
   const codeRef = useRef(code);
+  const fileNameRef = useRef(fileName);
   const fixRef = useRef<(finding: Finding) => void>(() => {});
 
   const stale = analysis.code !== code || analysis.fileName !== fileName || analysis.settings !== settings;
   const result = analysis.result;
   const typescript = result?.ok ? result.language === "typescript" : /\.[cm]?tsx?$/i.test(fileName);
+  const activity = useActivityLog(analysis, initial.arrival);
+
+  const liveGuide = guide && result?.ok ? (result.findings.find((finding) => finding.guide?.id === guide.id) ?? null) : null;
+  const guideStatus: GuideStatus = stale ? "checking" : !result ? "empty" : !result.ok ? "error" : liveGuide ? "open" : "fixed";
 
   useEffect(() => {
     codeRef.current = code;
-  }, [code]);
+    fileNameRef.current = fileName;
+  }, [code, fileName]);
+
+  // Save right away when leaving the page (the report reads the saved code).
+  useEffect(() => {
+    const latest = { code: codeRef, fileName: fileNameRef };
+    return () => writeJSON(CODE_KEY, { code: latest.code.current, fileName: latest.fileName.current });
+  }, []);
 
   // Typing: check again once the user pauses.
   useEffect(() => {
@@ -158,13 +201,19 @@ export function DetectorWorkspace() {
         action: {
           label: "Bring mine back",
           onClick: () => {
+            const saved = activity.saved();
+            activity.expect(
+              saved && saved.codeHash === hashCode(replaced.code)
+                ? { kind: "resume", session: saved, label: "Brought back your code" }
+                : { kind: "shared", source: "restored", label: "Brought back your code" },
+            );
             setCode(replaced.code);
             setFileName(replaced.fileName);
           },
         },
       });
     }
-  }, [initial]);
+  }, [initial, activity]);
 
   /** Swaps in new code (example, upload, fix) and checks it right away. */
   function replaceCode(next: string, nextFileName = fileName) {
@@ -178,13 +227,18 @@ export function DetectorWorkspace() {
     setAnalysis(runAnalysis(code, fileName, next));
   }
 
-  /** Starts over with new code: no before/after, no filter. Offers Undo when it replaced the user's own code. */
-  function startWith(next: string, nextFileName: string, message?: string) {
-    const previous = { code, fileName };
+  /**
+   * Starts over with new code: no before/after, no filter, no guide. Offers Undo when it replaced the
+   * user's own code. `change` tells the activity history what happened (a new start or a restore).
+   */
+  function startWith(next: string, nextFileName: string, message?: string, change?: PendingChange) {
+    const previous = { code, fileName, session: activity.current() };
+    if (change) activity.expect(change);
     replaceCode(next, nextFileName);
     setBaseline(null);
     setView("code");
     setFilter("all");
+    setGuide(null);
     const own = previous.code.trim() !== "" && !samples.some((sample) => sample.code === previous.code);
     if (message || own) {
       toast(message ?? "Code replaced", {
@@ -192,6 +246,11 @@ export function DetectorWorkspace() {
           ? {
               label: "Undo",
               onClick: () => {
+                activity.expect(
+                  previous.session
+                    ? { kind: "resume", session: previous.session, label: "Undid the change" }
+                    : { kind: "shared", source: "restored", label: "Brought back your code" },
+                );
                 setCode(previous.code);
                 setFileName(previous.fileName);
               },
@@ -199,6 +258,32 @@ export function DetectorWorkspace() {
           : undefined,
       });
     }
+  }
+
+  /** A paste replaced all the code: treat it like opening a new file. */
+  function pastedNewCode() {
+    activity.expect({ kind: "shared", source: "paste", label: "Pasted code" });
+    setBaseline(null);
+    setFilter("all");
+    setGuide(null);
+  }
+
+  function openGuide(finding: Finding) {
+    if (!finding.guide) return;
+    setGuide({ id: finding.guide.id, ruleId: finding.ruleId, message: finding.message, steps: finding.guide.steps });
+    setGuideDone(readProgress(finding.guide.id));
+  }
+
+  function closeGuide() {
+    setGuide(null);
+    requestAnimationFrame(() => document.getElementById("results-title")?.focus());
+  }
+
+  function toggleGuideStep(title: string) {
+    if (!guide) return;
+    const next = guideDone.includes(title) ? guideDone.filter((item) => item !== title) : [...guideDone, title];
+    setGuideDone(next);
+    writeProgress(guide.id, next);
   }
 
   async function openFile(file: File) {
@@ -210,7 +295,7 @@ export function DetectorWorkspace() {
       toast.error("That file is larger than 512 KB. Try a smaller file.");
       return;
     }
-    startWith(await file.text(), file.name, `Opened ${file.name}`);
+    startWith(await file.text(), file.name, `Opened ${file.name}`, { kind: "shared", source: "upload", label: `Uploaded ${file.name}` });
   }
 
   /** The same finding in an up-to-date analysis (the code may have changed since it was shown). */
@@ -233,12 +318,14 @@ export function DetectorWorkspace() {
       toast("The code has changed since then. Use Ctrl+Z in the editor to step back.");
       return;
     }
+    activity.expect({ kind: "undo", label: "Undid a fix" });
     replaceCode(before);
     setBaseline((current) => (current === before ? null : current));
   }
 
-  function commitFix(before: string, after: string, message: string, offerCompare: boolean, description?: string) {
+  function commitFix(before: string, after: string, change: NewEvent, message: string, offerCompare: boolean, description?: string) {
     setBaseline((current) => current ?? before);
+    activity.expect(change);
     replaceCode(after);
     toast.success(message, {
       description,
@@ -262,7 +349,8 @@ export function DetectorWorkspace() {
         toast("The code changed while the fix ran, so it wasn't applied.");
         return;
       }
-      if (after !== before) commitFix(before, after, `Fixed: ${antiPatternById[target.ruleId].name}`, false);
+      const name = antiPatternById[target.ruleId].name;
+      if (after !== before) commitFix(before, after, { kind: "fix", label: `Fixed: ${name}`, ruleId: target.ruleId }, `Fixed: ${name}`, false);
     } catch {
       toast.error("This fix couldn't be applied to the code.");
     } finally {
@@ -296,7 +384,14 @@ export function DetectorWorkspace() {
         fixed > 0
           ? `Fixed ${fixed} ${fixed === 1 ? "finding" : "findings"}`
           : `Applied ${applied} ${applied === 1 ? "fix" : "fixes"}`;
-      commitFix(before, after, message, true, left === 0 ? "No findings left." : `${left} left to review.`);
+      commitFix(
+        before,
+        after,
+        { kind: "fix-all", label: `Fix all: ${message.toLowerCase()}` },
+        message,
+        true,
+        left === 0 ? "No findings left." : `${left} left to review.`,
+      );
     } catch {
       toast.error("Fix all couldn't finish.");
     } finally {
@@ -374,7 +469,9 @@ export function DetectorWorkspace() {
               className="pl-8 font-mono text-xs"
             />
           </div>
-          <ExamplesMenu onSelect={(sample) => startWith(sample.code, sample.fileName)} />
+          <ExamplesMenu
+            onSelect={(sample) => startWith(sample.code, sample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(sample) })}
+          />
           <Button variant="outline" onClick={() => fileInput.current?.click()}>
             <Upload />
             Upload
@@ -444,7 +541,14 @@ export function DetectorWorkspace() {
           }}
         >
           <div className={cn("h-full", view !== "code" && "hidden")}>
-            <CodeEditor ref={editor} value={code} onChange={setCode} diagnostics={diagnostics} typescript={typescript} />
+            <CodeEditor
+              ref={editor}
+              value={code}
+              onChange={setCode}
+              onPasteAll={pastedNewCode}
+              diagnostics={diagnostics}
+              typescript={typescript}
+            />
           </div>
           {view === "compare" &&
             (baseline === null ? (
@@ -477,7 +581,13 @@ export function DetectorWorkspace() {
                         <Rows2 />
                       </ToggleGroupItem>
                     </ToggleGroup>
-                    <Button variant="ghost" size="sm" onClick={() => startWith(baseline, fileName, "Restored the original code")}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        startWith(baseline, fileName, "Restored the original code", { kind: "restore", label: "Restored the original code" })
+                      }
+                    >
                       <RotateCcw />
                       Restore original
                     </Button>
@@ -515,23 +625,41 @@ export function DetectorWorkspace() {
         </div>
       </div>
 
-      <ResultsPanel
-        result={result}
-        settings={settings}
-        checking={stale}
-        filter={filter}
-        onFilterChange={setFilter}
-        pending={pending}
-        onReveal={reveal}
-        onFix={(finding) => void fixOne(finding)}
-        onFixAll={() => void fixEverything()}
-        onCopyReport={() => result && void copy(buildReport(fileName, result), "Report copied as Markdown")}
-        onShowError={(error) => {
-          setView("code");
-          requestAnimationFrame(() => editor.current?.reveal(error.offset, error.offset));
-        }}
-        onLoadExample={() => startWith(tourSample.code, tourSample.fileName)}
-      />
+      {guide ? (
+        <GuidePanel
+          guide={guide}
+          live={liveGuide}
+          status={guideStatus}
+          done={guideDone}
+          onToggleStep={toggleGuideStep}
+          onShowInCode={({ from, to }) => {
+            setView("code");
+            requestAnimationFrame(() => editor.current?.reveal(from, to));
+          }}
+          onBack={closeGuide}
+        />
+      ) : (
+        <ResultsPanel
+          result={result}
+          settings={settings}
+          checking={stale}
+          filter={filter}
+          onFilterChange={setFilter}
+          pending={pending}
+          onReveal={reveal}
+          onFix={(finding) => void fixOne(finding)}
+          onOpenGuide={openGuide}
+          onFixAll={() => void fixEverything()}
+          onCopyReport={() => result && void copy(buildReport(fileName, result), "Report copied as Markdown")}
+          onShowError={(error) => {
+            setView("code");
+            requestAnimationFrame(() => editor.current?.reveal(error.offset, error.offset));
+          }}
+          onLoadExample={() =>
+            startWith(tourSample.code, tourSample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(tourSample) })
+          }
+        />
+      )}
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onChange={updateSettings} />
     </div>

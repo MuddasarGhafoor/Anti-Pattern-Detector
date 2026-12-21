@@ -1,16 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CircleCheck, ClipboardCopy, FileCodeCorner, Info, LoaderCircle, TriangleAlert, WandSparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChartColumn,
+  CircleCheck,
+  ClipboardCopy,
+  FileCodeCorner,
+  Info,
+  ListChecks,
+  LoaderCircle,
+  TriangleAlert,
+  WandSparkles,
+} from "lucide-react";
 import { antiPatternById, antiPatternIds, antiPatterns, type Severity } from "@/content/anti-patterns";
 import { team, type MemberId } from "@/content/team";
 import { InlineCode } from "@/components/inline-code";
 import { SeverityDot, SeverityLabel } from "@/components/severity";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding, ParseError } from "@/lib/detector/types";
+import { cn } from "@/lib/utils";
 
 export type MemberFilter = "all" | MemberId;
 
@@ -25,6 +37,7 @@ type ResultsPanelProps = {
   pending: string | null;
   onReveal: (finding: Finding) => void;
   onFix: (finding: Finding) => void;
+  onOpenGuide: (finding: Finding) => void;
   onFixAll: () => void;
   onCopyReport: () => void;
   onShowError: (error: ParseError) => void;
@@ -50,11 +63,13 @@ function FindingRow({
   pending,
   onReveal,
   onFix,
+  onOpenGuide,
 }: {
   finding: Finding;
   pending: string | null;
   onReveal: (finding: Finding) => void;
   onFix: (finding: Finding) => void;
+  onOpenGuide: (finding: Finding) => void;
 }) {
   const fix = finding.fix;
   const running = pending === finding.key || pending === "all";
@@ -70,6 +85,15 @@ function FindingRow({
           <InlineCode text={finding.message} />
         </span>
       </button>
+      {finding.guide && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 pl-[4.25rem]">
+          <Button size="xs" variant="outline" onClick={() => onOpenGuide(finding)}>
+            <ListChecks />
+            Step-by-step guide
+          </Button>
+          <span className="text-xs text-muted-foreground">{finding.guide.steps.length} steps</span>
+        </div>
+      )}
       {fix && (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-[4.25rem]">
           <Button size="xs" variant="outline" disabled={pending !== null} onClick={() => onFix(finding)}>
@@ -113,6 +137,7 @@ export function ResultsPanel({
   pending,
   onReveal,
   onFix,
+  onOpenGuide,
   onFixAll,
   onCopyReport,
   onShowError,
@@ -139,7 +164,7 @@ export function ResultsPanel({
       <div className="shrink-0 space-y-3 border-b p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2">
-            <h2 id="results-title" className="text-sm font-semibold">
+            <h2 id="results-title" tabIndex={-1} className="text-sm font-semibold outline-none">
               Findings
             </h2>
             {result?.ok && <span className="font-mono text-sm text-muted-foreground">{findings.length}</span>}
@@ -151,6 +176,14 @@ export function ResultsPanel({
             )}
           </div>
           <div className="flex items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger
+                render={<Link href="/report" aria-label="Quality report" className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))} />}
+              >
+                <ChartColumn />
+              </TooltipTrigger>
+              <TooltipContent>Open the quality report</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger
                 render={<Button variant="ghost" size="icon-sm" aria-label="Copy report" disabled={!result} onClick={onCopyReport} />}
@@ -267,7 +300,14 @@ export function ResultsPanel({
                       </div>
                       <ul className="divide-y">
                         {items.map((finding) => (
-                          <FindingRow key={finding.key} finding={finding} pending={pending} onReveal={onReveal} onFix={onFix} />
+                          <FindingRow
+                            key={finding.key}
+                            finding={finding}
+                            pending={pending}
+                            onReveal={onReveal}
+                            onFix={onFix}
+                            onOpenGuide={onOpenGuide}
+                          />
                         ))}
                       </ul>
                     </div>

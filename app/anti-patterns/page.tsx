@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, WandSparkles } from "lucide-react";
+import { ArrowUpRight, ListChecks, WandSparkles } from "lucide-react";
 import { Container } from "@/components/container";
 import { InlineCode } from "@/components/inline-code";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -29,7 +29,8 @@ export default function AntiPatternsPage() {
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">The 20 anti-patterns</h1>
           <p className="mt-4 max-w-2xl text-pretty text-muted-foreground">
             Five per group member. Each page shows the anti-pattern in code, why it hurts, how the detector finds it and
-            how to refactor it. {fixable} of them can be fixed automatically.
+            how to refactor it. {fixable} of them can be fixed automatically, and the other {antiPatterns.length - fixable} come
+            with a step-by-step guide.
           </p>
           <nav aria-label="Members" className="mt-8 flex flex-wrap gap-2">
             {team.map((member) => (
@@ -78,12 +79,10 @@ export default function AntiPatternsPage() {
                         <span className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
                           <SeverityLabel severity={pattern.severity} />
                           <span className="font-mono text-xs text-muted-foreground">{pattern.category}</span>
-                          {pattern.autoFix && (
-                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                              <WandSparkles className="size-3.5" />
-                              Auto-fix
-                            </span>
-                          )}
+                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            {pattern.autoFix ? <WandSparkles className="size-3.5" /> : <ListChecks className="size-3.5" />}
+                            {pattern.autoFix ? "Auto-fix" : "Guide"}
+                          </span>
                         </span>
                       </Link>
                     </li>

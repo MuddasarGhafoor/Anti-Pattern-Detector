@@ -48,6 +48,7 @@ export function analyze(code: string, options: { settings?: DetectorSettings; fi
         line: hit.line ?? lines.lineAt(hit.from),
         endLine: hit.endLine ?? lines.lineAt(Math.max(hit.from, hit.to - 1)),
         fix: hit.fix,
+        guide: hit.guide,
       });
     }
   }

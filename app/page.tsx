@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, WandSparkles } from "lucide-react";
+import { ArrowRight, Check, ListChecks, WandSparkles } from "lucide-react";
 import { CodeBlock } from "@/components/code/code-block";
 import { Container } from "@/components/container";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -58,8 +58,8 @@ export default async function Home() {
                 </StaggerItem>
                 <StaggerItem>
                   <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
-                    Paste a file and see every place it uses one of 20 known anti-patterns, why each one hurts, and a
-                    one-click refactoring for the {fixableCount} that can be fixed safely.
+                    Paste a file and see every place it uses one of 20 known anti-patterns, why each one hurts, a one-click
+                    refactoring for the {fixableCount} that can be fixed safely, and a step-by-step guide for the rest.
                   </p>
                 </StaggerItem>
                 <StaggerItem className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -156,7 +156,7 @@ export default async function Home() {
                     <span className="font-medium">{antiPatternById[finding.ruleId].name}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      on line {finding.line}: {finding.fix ? plainMessage(finding.fix.label) : "fix by hand"}
+                      on line {finding.line}: {finding.fix ? plainMessage(finding.fix.label) : "step-by-step guide"}
                     </span>
                   </span>
                 </li>
@@ -194,8 +194,10 @@ export default async function Home() {
                               <SeverityDot severity={pattern.severity} />
                               <span className="group-hover:underline">{pattern.name}</span>
                             </span>
-                            {pattern.autoFix && (
+                            {pattern.autoFix ? (
                               <WandSparkles aria-label="Has an automatic fix" className="size-3.5 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ListChecks aria-label="Has a step-by-step guide" className="size-3.5 shrink-0 text-muted-foreground" />
                             )}
                           </Link>
                         </li>
@@ -216,6 +218,9 @@ export default async function Home() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <WandSparkles className="size-3.5" /> Automatic fix
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ListChecks className="size-3.5" /> Step-by-step guide
               </span>
             </div>
           </Section>

@@ -5,7 +5,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { javascript } from "@codemirror/lang-javascript";
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
-import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, type Transaction } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -28,8 +28,21 @@ type CodeEditorProps = {
   onChange: (value: string) => void;
   diagnostics: Diagnostic[];
   typescript: boolean;
+  /** A paste replaced all the code (or went into an empty editor): new code was shared. */
+  onPasteAll?: () => void;
   ref?: Ref<CodeEditorHandle>;
 };
+
+/** Whether a transaction is a paste that replaced the whole document. */
+function pastesOverEverything(transaction: Transaction) {
+  if (!transaction.isUserEvent("input.paste")) return false;
+  const length = transaction.startState.doc.length;
+  let everything = length === 0 || transaction.startState.doc.toString().trim() === "";
+  transaction.changes.iterChangedRanges((fromA, toA) => {
+    if (fromA === 0 && toA === length) everything = true;
+  });
+  return everything;
+}
 
 /** The smallest change that turns `before` into `after` (keeps the cursor and scroll steady). */
 function minimalChange(before: string, after: string) {
@@ -46,15 +59,17 @@ function minimalChange(before: string, after: string) {
 }
 
 /** CodeMirror 6 editor with JavaScript/TypeScript + JSX highlighting and finding markers. */
-export function CodeEditor({ value, onChange, diagnostics, typescript, ref }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, diagnostics, typescript, onPasteAll, ref }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const language = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
+  const onPasteRef = useRef(onPasteAll);
 
   useEffect(() => {
     onChangeRef.current = onChange;
-  }, [onChange]);
+    onPasteRef.current = onPasteAll;
+  }, [onChange, onPasteAll]);
 
   // Create the editor once.
   useEffect(() => {
@@ -77,7 +92,9 @@ export function CodeEditor({ value, onChange, diagnostics, typescript, ref }: Co
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ "aria-label": "Code to analyze", spellcheck: "false" }),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+            if (!update.docChanged) return;
+            if (update.transactions.some(pastesOverEverything)) onPasteRef.current?.();
+            onChangeRef.current(update.state.doc.toString());
           }),
         ],
       }),

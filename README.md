@@ -6,7 +6,7 @@
 
 **Find the anti-patterns in your JavaScript and React code. Then fix them.**
 
-Paste code or upload a file to see every place it uses one of 20 known anti-patterns, why each one hurts, and a one-click refactoring for the 14 that can be fixed safely. A Software Re-engineering group project at COMSATS University Islamabad, Lahore Campus.
+Paste code or upload a file to see every place it uses one of 20 known anti-patterns, why each one hurts, a one-click refactoring for the 14 that can be fixed safely, a step-by-step guide for the other 6, and a quality report with charts that tracks every fix. A Software Re-engineering group project at COMSATS University Islamabad, Lahore Campus.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-anti--pattern--detector.vercel.app-3D63C9?style=for-the-badge&logo=vercel&logoColor=white)](https://anti-pattern-detector.vercel.app/)
 
@@ -31,6 +31,8 @@ Paste code or upload a file to see every place it uses one of 20 known anti-patt
 | ![The home page with a live analysis of an example file](docs/screenshots/home.png) | ![The original and the refactored code side by side](docs/screenshots/compare.png) |
 | **Catalog** | **An anti-pattern page (dark mode)** |
 | ![The 20 anti-patterns grouped by member](docs/screenshots/catalog.png) | ![The Props in Initial State page with the finding marked in the example](docs/screenshots/pattern-dark.png) |
+| **Step-by-step guide** | **Quality report** |
+| ![The guide for a Direct DOM Manipulation finding next to the code, with two of five steps done](docs/screenshots/guide.png) | ![The quality report: score, findings by severity before and after, and findings over time](docs/screenshots/report.png) |
 
 ## Table of contents
 
@@ -54,9 +56,9 @@ The course project has two parts:
 1. **Assignment 1, detection.** Give the tool some code (paste it or upload a file) and it shows every anti-pattern in it.
 2. **Assignment 2, refactoring.** Change the code so the anti-patterns are gone.
 
-Our group covers 20 anti-patterns from the research on JavaScript and React code smells, five per member. This site does both parts in one place. It parses the code into a syntax tree with Babel, runs one rule per anti-pattern, marks every finding in the editor and explains it, and offers a safe automatic fix for 14 of the 20, with a before and after comparison.
+Our group covers 20 anti-patterns from the research on JavaScript and React code smells, five per member. This site does both parts in one place. It parses the code into a syntax tree with Babel, runs one rule per anti-pattern, marks every finding in the editor and explains it, and offers a safe automatic fix for 14 of the 20, with a before and after comparison. The other six need a design decision, so they get a step-by-step guide written for the code in front of you. A quality report then shows the score, charts of what changed, and the history of every fix.
 
-Everything runs in the browser. The code never leaves the page: there is no server, no database and no sign-in.
+Everything runs in the browser. The code never leaves the page: there is no server, no database and no sign-in. The report's history is kept in the browser too.
 
 ## What's inside
 
@@ -66,6 +68,7 @@ Everything runs in the browser. The code never leaves the page: there is no serv
 - A real parser, not regular expressions: Babel 8 with JSX and TypeScript support, plus scope analysis, so findings point at exact ranges and know which variable is which.
 - Findings are underlined in the editor (CodeMirror 6) with a message on hover, and listed in a panel grouped by member and anti-pattern, with their severity and a link to the anti-pattern's page.
 - Filter the list by member, see the count for each severity, and copy a Markdown report of all findings.
+- A step-by-step guide for every finding without an automatic fix, written for your code: your component and variable names, the lines to change and the code to write. Tick steps off as you go, jump to the code each step is about, and see when the finding is gone.
 - Adjustable thresholds (line length, component size, props, file size, boolean states) and a switch for every rule, saved in the browser.
 - Ready-made examples: a tour file with findings from all four members, one file per member with all five of their anti-patterns, a clean file, and the 20 catalog examples.
 
@@ -78,40 +81,57 @@ Everything runs in the browser. The code never leaves the page: there is no serv
 | **Your formatting stays** | Fixes are small text edits on your code, not a reprint of the whole file. Imports a fix leaves unused are removed. |
 | **Compare** | The original and the refactored code side by side or in one column, with Restore original. Every fix can be undone. |
 | **Honest fixes** | A fix that could change behaviour in rare cases says so, and guesses (like a likely typo) are offered one at a time but never applied by Fix all. |
+| **Step-by-step guides** | The six anti-patterns that need a design decision get a guide instead of a fix: 4 to 7 steps in order, each with the code to write. Ticked steps are saved in the browser. |
+
+### Quality report
+
+The Report page (`/report`, or the chart icon above the findings) shows how the code in the detector is doing and how it got there.
+
+| Part | What it shows |
+| --- | --- |
+| **Score and grade** | A score out of 100 (each high finding costs 5 points, medium 3, low 1), a grade from A to F, and the change since the code was shared |
+| **Stat tiles** | Findings now, findings fixed automatically, and checks passed, each with a percentage |
+| **Findings by severity** | Stacked bars for when the code was shared and now, and the change for each severity |
+| **Over time** | A line chart of the findings or the score after every change, with the automatic fixes marked |
+| **By member and by anti-pattern** | Paired bars: when the code was shared and now |
+| **Progress** | How much is fixed, how much can still be fixed automatically, and how much has a guide |
+| **Activity** | When the code was shared (pasted, uploaded, typed or loaded from an example) and every edit, fix, undo and restore, with the time, findings and score |
+
+Every chart has a table view and tooltips that work with the keyboard, in light and dark mode. The report can be downloaded as Markdown or printed.
 
 ### The site
 
 - A home page with a live analysis of an example.
-- A catalog of all 20 anti-patterns. Each has its own page with the anti-pattern in code, a refactored version, why it is a problem, how the detector finds it (with a link to the rule's source), how to fix it, and what the automatic fix produces. The marks and the fixed code on these pages come from running the real detector at build time.
+- A catalog of all 20 anti-patterns. Each has its own page with the anti-pattern in code, a refactored version, why it is a problem, how the detector finds it (with a link to the rule's source), how to fix it, and what the automatic fix produces (or, for the other six, the step-by-step guide for the example). The marks and the fixed code on these pages come from running the real detector at build time.
 - A team page with each member's roll number, GitHub and LinkedIn, anti-patterns and rule folder.
 - Light and dark mode, works on phones, keyboard friendly, and respects reduced motion.
 
 ## The 20 anti-patterns
 
-| # | Anti-pattern | Member | Type | Severity | Auto-fix |
+| # | Anti-pattern | Member | Type | Severity | Fix |
 | ---: | --- | --- | --- | --- | :---: |
-| 1 | [Variable Re-assign](lib/rules/muddasar/variable-reassign.ts) | Muddasar Ali Ghafoor | JavaScript | Medium | Yes |
-| 2 | [Assignment in Conditional Statement](lib/rules/muddasar/assignment-in-condition.ts) | Muddasar Ali Ghafoor | JavaScript | High | Yes |
-| 3 | [This-Assign](lib/rules/muddasar/this-assign.ts) | Muddasar Ali Ghafoor | JavaScript | Low | Yes |
-| 4 | [Extra Bind](lib/rules/muddasar/extra-bind.ts) | Muddasar Ali Ghafoor | JavaScript | Low | Yes |
-| 5 | [Lengthy Lines](lib/rules/muddasar/lengthy-lines.ts) | Muddasar Ali Ghafoor | JavaScript | Low | Yes |
-| 6 | [Force Update](lib/rules/nafeesa/force-update.ts) | Nafeesa Mushtaq | React | High | No |
-| 7 | [Props in Initial State](lib/rules/nafeesa/props-in-initial-state.ts) | Nafeesa Mushtaq | React | Medium | Yes |
-| 8 | [Uncontrolled Components](lib/rules/nafeesa/uncontrolled-components.ts) | Nafeesa Mushtaq | React | Medium | Yes |
-| 9 | [JSX Outside the Render Method](lib/rules/nafeesa/jsx-outside-render.ts) | Nafeesa Mushtaq | React | Low | Yes |
-| 10 | [Inheritance Instead of Composition](lib/rules/nafeesa/inheritance-instead-of-composition.ts) | Nafeesa Mushtaq | React | Medium | No |
-| 11 | [Direct DOM Manipulation](lib/rules/abeera/direct-dom-manipulation.ts) | Abeera | React | High | No |
-| 12 | [Too Many Props](lib/rules/abeera/too-many-props.ts) | Abeera | React | Medium | No |
-| 13 | [Large Component](lib/rules/abeera/large-component.ts) | Abeera | React | Medium | No |
-| 14 | [Large File](lib/rules/abeera/large-file.ts) | Abeera | React | Low | No |
-| 15 | [Multiple Booleans for State](lib/rules/abeera/multiple-booleans-for-state.ts) | Abeera | React | Medium | Yes |
-| 16 | [Use of eval()](lib/rules/daniyal/use-of-eval.ts) | Muhammad Daniyal Aslam | JavaScript | High | Yes |
-| 17 | [Loose Equality](lib/rules/daniyal/loose-equality.ts) | Muhammad Daniyal Aslam | JavaScript | Medium | Yes |
-| 18 | [Undeclared Variable](lib/rules/daniyal/undeclared-variable.ts) | Muhammad Daniyal Aslam | JavaScript | High | Yes |
-| 19 | [Use Before Define](lib/rules/daniyal/use-before-define.ts) | Muhammad Daniyal Aslam | JavaScript | Medium | Yes |
-| 20 | [Missing Curly Braces](lib/rules/daniyal/missing-curly-braces.ts) | Muhammad Daniyal Aslam | JavaScript | Low | Yes |
+| 1 | [Variable Re-assign](lib/rules/muddasar/variable-reassign.ts) | Muddasar Ali Ghafoor | JavaScript | Medium | Auto-fix |
+| 2 | [Assignment in Conditional Statement](lib/rules/muddasar/assignment-in-condition.ts) | Muddasar Ali Ghafoor | JavaScript | High | Auto-fix |
+| 3 | [This-Assign](lib/rules/muddasar/this-assign.ts) | Muddasar Ali Ghafoor | JavaScript | Low | Auto-fix |
+| 4 | [Extra Bind](lib/rules/muddasar/extra-bind.ts) | Muddasar Ali Ghafoor | JavaScript | Low | Auto-fix |
+| 5 | [Lengthy Lines](lib/rules/muddasar/lengthy-lines.ts) | Muddasar Ali Ghafoor | JavaScript | Low | Auto-fix |
+| 6 | [Force Update](lib/rules/nafeesa/force-update.ts) | Nafeesa Mushtaq | React | High | Guide |
+| 7 | [Props in Initial State](lib/rules/nafeesa/props-in-initial-state.ts) | Nafeesa Mushtaq | React | Medium | Auto-fix |
+| 8 | [Uncontrolled Components](lib/rules/nafeesa/uncontrolled-components.ts) | Nafeesa Mushtaq | React | Medium | Auto-fix |
+| 9 | [JSX Outside the Render Method](lib/rules/nafeesa/jsx-outside-render.ts) | Nafeesa Mushtaq | React | Low | Auto-fix |
+| 10 | [Inheritance Instead of Composition](lib/rules/nafeesa/inheritance-instead-of-composition.ts) | Nafeesa Mushtaq | React | Medium | Guide |
+| 11 | [Direct DOM Manipulation](lib/rules/abeera/direct-dom-manipulation.ts) | Abeera | React | High | Guide |
+| 12 | [Too Many Props](lib/rules/abeera/too-many-props.ts) | Abeera | React | Medium | Guide |
+| 13 | [Large Component](lib/rules/abeera/large-component.ts) | Abeera | React | Medium | Guide |
+| 14 | [Large File](lib/rules/abeera/large-file.ts) | Abeera | React | Low | Guide |
+| 15 | [Multiple Booleans for State](lib/rules/abeera/multiple-booleans-for-state.ts) | Abeera | React | Medium | Auto-fix |
+| 16 | [Use of eval()](lib/rules/daniyal/use-of-eval.ts) | Muhammad Daniyal Aslam | JavaScript | High | Auto-fix |
+| 17 | [Loose Equality](lib/rules/daniyal/loose-equality.ts) | Muhammad Daniyal Aslam | JavaScript | Medium | Auto-fix |
+| 18 | [Undeclared Variable](lib/rules/daniyal/undeclared-variable.ts) | Muhammad Daniyal Aslam | JavaScript | High | Auto-fix |
+| 19 | [Use Before Define](lib/rules/daniyal/use-before-define.ts) | Muhammad Daniyal Aslam | JavaScript | Medium | Auto-fix |
+| 20 | [Missing Curly Braces](lib/rules/daniyal/missing-curly-braces.ts) | Muhammad Daniyal Aslam | JavaScript | Low | Auto-fix |
 
-The six without an automatic fix need a design decision (how to split a component, what to compose instead of inheriting), so their pages explain how to refactor them by hand.
+The six without an automatic fix need a design decision (how to split a component, what to compose instead of inheriting), so the detector gives a step-by-step guide for each finding instead, written for your code.
 
 ### Default thresholds
 
@@ -160,7 +180,7 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables or
 | `pnpm start` | Serve the production build |
 | `pnpm lint` | Run ESLint |
 | `pnpm typecheck` | Generate the route types and check types without building |
-| `pnpm test` | Run the rule tests |
+| `pnpm test` | Run the tests (rules, fixes, guides and the report) |
 | `pnpm clean` | Delete `.next` (fixes a stale Turbopack cache) |
 
 ### Try these
@@ -173,6 +193,9 @@ Open `/detector?example=<id>` to load an example straight into the detector. The
 | One member's five | [`/detector?example=muddasar`](https://anti-pattern-detector.vercel.app/detector?example=muddasar) (or [`nafeesa`](https://anti-pattern-detector.vercel.app/detector?example=nafeesa), [`abeera`](https://anti-pattern-detector.vercel.app/detector?example=abeera), [`daniyal`](https://anti-pattern-detector.vercel.app/detector?example=daniyal)) | Every anti-pattern of one member in a single file |
 | Clean code | [`/detector?example=clean`](https://anti-pattern-detector.vercel.app/detector?example=clean) | A component with no findings |
 | One anti-pattern | [`/detector?example=loose-equality`](https://anti-pattern-detector.vercel.app/detector?example=loose-equality) | Any anti-pattern's catalog example, by its id |
+| A guide | [`/detector?example=large-component`](https://anti-pattern-detector.vercel.app/detector?example=large-component) | Open the Step-by-step guide on the finding |
+
+After a few fixes, open [`/report`](https://anti-pattern-detector.vercel.app/report) to see the score, the charts and the history.
 
 ## How it's built
 
@@ -185,12 +208,16 @@ flowchart LR
     findings --> ui[Editor marks<br/>and results panel]
     findings --> fixes[Fixes<br/>text edits]
     fixes --> check[Check again<br/>and compare]
+    findings --> guides[Step-by-step guides<br/>for the other six]
+    check --> report[Quality report<br/>score, charts, history]
 ```
 
 1. **Parse** (`lib/detector/parse.ts`): Babel reads JavaScript or TypeScript with JSX. Small syntax problems are recovered from and shown as warnings; a real syntax error is shown at its line.
 2. **Understand React** (`lib/detector/react.ts`): finds function and class components, their props, state and methods, so the React rules share one view of the code.
 3. **Run the rules** (`lib/rules/`): each rule gets the syntax tree, the source and the settings, and returns findings with a message, a range and, where it's safe, a fix.
 4. **Fix** (`lib/detector/analyze.ts`): a fix is a list of text edits (or, for long lines, a Prettier run on that one statement). After a fix, imports that became unused are removed and the code is checked again.
+5. **Guide** (`lib/detector/guide.ts`): the six rules without a safe fix return a `guide` with each finding. Its steps are written from the code itself (the component's name, its state and props, the lines to change) and carry code to copy and the range each step is about.
+6. **Report** (`lib/activity.ts`, `lib/detector/quality.ts`): the detector keeps a short history in the browser: when the code was shared, and the findings and score after each edit, fix, undo and restore. The report page combines it with a fresh analysis into the score, the charts and the tables.
 
 ### Tech stack
 
@@ -212,11 +239,13 @@ app/
 ├── page.tsx               # Home page
 ├── detector/              # The detector
 ├── anti-patterns/         # Catalog, and one page per anti-pattern ([slug])
+├── report/                # Code quality report
 ├── team/                  # Team page
 ├── sitemap.ts, robots.ts  # Files for search engines
 └── opengraph-image.png    # Link preview card (plus icon.svg, favicon.ico and apple-icon.png)
 components/
-├── detector/              # Workspace, editor, results panel, compare view, settings, examples menu
+├── detector/              # Workspace, editor, results panel, guide panel, compare view, settings, examples menu
+├── report/                # Report page and its charts
 ├── code/                  # Highlighted read-only code blocks with finding marks
 └── ui/                    # shadcn/ui components
 content/
@@ -226,14 +255,17 @@ content/
 ├── home.ts                # Home page text and snippets
 └── site.ts                # Site name, course, university, live and repo links
 lib/
-├── detector/              # The engine: parse, analyze, React helpers, edits, fixes, report
-└── rules/                 # One file per anti-pattern, in a folder per member
-    ├── muddasar/
-    ├── nafeesa/
-    ├── abeera/
-    └── daniyal/
+├── detector/              # The engine: parse, analyze, React helpers, edits, fixes, guides, quality score, report
+├── rules/                 # One file per anti-pattern, in a folder per member
+│   ├── muddasar/
+│   ├── nafeesa/
+│   ├── abeera/
+│   └── daniyal/
+├── activity.ts            # The history behind the report: sharing, edits, fixes, undo
+└── guide-progress.ts      # Ticked guide steps, saved in the browser
 tests/
-└── rules.test.ts          # Detection and fix tests for every rule and example
+├── rules.test.ts          # Detection and fix tests for every rule and example
+└── guides-and-report.test.ts  # Guides, the quality score and the history
 docs/screenshots/          # Images for this README
 ```
 
@@ -265,8 +297,10 @@ Each member's rules live in their own folder, so members can work without touchi
    };
    ```
 
+   When an anti-pattern can't be fixed safely, return a `guide` (`{ id, steps }`, each step with a `title`, `text`, optional `code` and the range `at`) instead of a `fix`. Helpers for writing steps from the code are in `lib/detector/guide.ts`.
+
 3. **Register** the rule in `lib/rules/index.ts`.
-4. **Test** it in `tests/rules.test.ts` (detection, the fix's output, and that clean code gives no findings).
+4. **Test** it in `tests/rules.test.ts` (detection, the fix's output, and that clean code gives no findings), and a guide in `tests/guides-and-report.test.ts`.
 
 ## Testing
 
@@ -274,7 +308,7 @@ Each member's rules live in their own folder, so members can work without touchi
 pnpm test
 ```
 
-The tests cover every rule: each anti-pattern's catalog example is found, clean code gives no false positives, each fix produces the expected code, Fix all leaves code that still parses, and every example file shows the anti-patterns it is meant to show.
+The tests cover every rule: each anti-pattern's catalog example is found, clean code gives no false positives, each fix produces the expected code, Fix all leaves code that still parses, and every example file shows the anti-patterns it is meant to show. They also cover the guides (every finding without a fix gets one, with names taken from the code and ranges that point at the right text), the quality score and grades, and the history behind the report (sharing, merged edits, automatic fixes and undo).
 
 Before pushing, run the full check:
 
@@ -309,7 +343,8 @@ Link previews, the sitemap (`/sitemap.xml`) and `robots.txt` use Vercel's produc
 - [x] Catalog with examples, explanations and sources
 - [x] Assignment 2 (started early): automatic fixes for 14 anti-patterns, with a before and after comparison
 - [x] Deploy online ([live demo](https://anti-pattern-detector.vercel.app/))
-- [ ] Guided refactoring steps for the other six
+- [x] Step-by-step guides for the other six
+- [x] Code quality report with a score, charts and the history of every fix
 - [ ] Check a whole folder at once
 
 ## Sources

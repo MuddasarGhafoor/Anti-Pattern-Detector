@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { WandSparkles } from "lucide-react";
+import { ListChecks, WandSparkles } from "lucide-react";
 import { Container } from "@/components/container";
 import { GitHubMark } from "@/components/github-mark";
 import { LinkedInMark } from "@/components/linkedin-mark";
@@ -33,7 +33,7 @@ const assignments = [
   {
     label: "Assignment 2",
     title: "Refactoring",
-    text: `Remove the anti-patterns. ${fixable} of the 20 have automatic fixes (one at a time or all at once), with a before and after comparison.`,
+    text: `Remove the anti-patterns. ${fixable} of the 20 have automatic fixes (one at a time or all at once), with a before and after comparison. The other ${antiPatterns.length - fixable} have step-by-step guides written for your own code.`,
   },
 ];
 
@@ -112,8 +112,10 @@ export default function TeamPage() {
                             <SeverityDot severity={pattern.severity} />
                             <span className="group-hover:underline">{pattern.name}</span>
                           </span>
-                          {pattern.autoFix && (
+                          {pattern.autoFix ? (
                             <WandSparkles aria-label="Has an automatic fix" className="size-3.5 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <ListChecks aria-label="Has a step-by-step guide" className="size-3.5 shrink-0 text-muted-foreground" />
                           )}
                         </Link>
                       </li>
