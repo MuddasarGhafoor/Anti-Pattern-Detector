@@ -37,7 +37,7 @@ export const team: Member[] = [
     rollNumber: "SP24-BSE-004",
     focus: "React",
     initials: "AB",
-    // No GitHub link yet; add `github` once it's known.
+    github: "https://github.com/abeera-devhub",
     linkedin: "https://www.linkedin.com/in/abeera-mustafa-87b50b41a/",
   },
   {

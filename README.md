@@ -334,7 +334,7 @@ Link previews, the sitemap (`/sitemap.xml`) and `robots.txt` use Vercel's produc
 | --- | --- | --- | --- | --- | --- |
 | Muddasar Ali Ghafoor | SP24-BSE-062 | JavaScript | Variable Re-assign, Assignment in Conditional Statement, This-Assign, Extra Bind, Lengthy Lines | [`lib/rules/muddasar`](lib/rules/muddasar) | [GitHub](https://github.com/MuddasarGhafoor) · [LinkedIn](https://www.linkedin.com/in/muddasar-ali-ghafoor/) |
 | Nafeesa Mushtaq | SP24-BSE-096 | React | Force Update, Props in Initial State, Uncontrolled Components, JSX Outside the Render Method, Inheritance Instead of Composition | [`lib/rules/nafeesa`](lib/rules/nafeesa) | [GitHub](https://github.com/Nafeesa-Mushtaq) · [LinkedIn](https://www.linkedin.com/in/nafeesa-mushtaq-182abb350/) |
-| Abeera | SP24-BSE-004 | React | Direct DOM Manipulation, Too Many Props, Large Component, Large File, Multiple Booleans for State | [`lib/rules/abeera`](lib/rules/abeera) | [LinkedIn](https://www.linkedin.com/in/abeera-mustafa-87b50b41a/) |
+| Abeera | SP24-BSE-004 | React | Direct DOM Manipulation, Too Many Props, Large Component, Large File, Multiple Booleans for State | [`lib/rules/abeera`](lib/rules/abeera) | [GitHub](https://github.com/abeera-devhub) · [LinkedIn](https://www.linkedin.com/in/abeera-mustafa-87b50b41a/) |
 | Muhammad Daniyal Aslam | SP24-BSE-143 | JavaScript | Use of eval(), Loose Equality, Undeclared Variable, Use Before Define, Missing Curly Braces | [`lib/rules/daniyal`](lib/rules/daniyal) | [GitHub](https://github.com/danyalaslam43) · [LinkedIn](https://www.linkedin.com/in/danyalaslam43/) |
 
 ## Roadmap
@@ -364,6 +364,6 @@ Released under the [MIT License](LICENSE). © 2026 Muddasar Ali Ghafoor, Nafeesa
 
 <div align="center">
 
-Built by [MuddasarGhafoor](https://github.com/MuddasarGhafoor) with [Nafeesa Mushtaq](https://github.com/Nafeesa-Mushtaq), Abeera and [Muhammad Daniyal Aslam](https://github.com/danyalaslam43) · [Live demo](https://anti-pattern-detector.vercel.app/)
+Built by [MuddasarGhafoor](https://github.com/MuddasarGhafoor) with [Nafeesa Mushtaq](https://github.com/Nafeesa-Mushtaq), [Abeera](https://github.com/abeera-devhub) and [Muhammad Daniyal Aslam](https://github.com/danyalaslam43) · [Live demo](https://anti-pattern-detector.vercel.app/)
 
 </div>
