@@ -54,7 +54,7 @@ export default function AntiPatternsPage() {
                   <div>
                     <h2 className="font-semibold">{member.name}</h2>
                     <p className="font-mono text-xs text-muted-foreground">
-                      {member.focus} · roll no. {member.rollNumber}
+                      {member.rollNumber} · {member.focus}
                     </p>
                   </div>
                 </div>

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { navLinks } from "@/lib/nav";
 
-/** The header links on phones, in a menu. */
+/** The section links on phones, in a menu (the team icon stays in the header). */
 export function MobileNav() {
   return (
     <DropdownMenu>

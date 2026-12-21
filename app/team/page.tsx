@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, WandSparkles } from "lucide-react";
+import { WandSparkles } from "lucide-react";
 import { Container } from "@/components/container";
 import { GitHubMark } from "@/components/github-mark";
+import { LinkedInMark } from "@/components/linkedin-mark";
 import { MemberAvatar } from "@/components/member-avatar";
 import { Section } from "@/components/section";
 import { SeverityDot } from "@/components/severity";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { buttonVariants } from "@/components/ui/button";
 import { antiPatterns } from "@/content/anti-patterns";
 import { repoLink, site } from "@/content/site";
-import { team } from "@/content/team";
+import { team, type Member } from "@/content/team";
 import { pageMetadata } from "@/lib/metadata";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = pageMetadata({
   path: "/team",
@@ -34,6 +37,36 @@ const assignments = [
   },
 ];
 
+const profiles = [
+  { key: "github", label: "GitHub", Mark: GitHubMark },
+  { key: "linkedin", label: "LinkedIn", Mark: LinkedInMark },
+] as const;
+
+/** A member's GitHub and LinkedIn as icon links (only the ones we have). */
+function ProfileLinks({ member }: { member: Member }) {
+  return (
+    <div className="-mr-2 flex shrink-0 items-center">
+      {profiles.map(({ key, label, Mark }) => {
+        const href = member[key];
+        if (!href) return null;
+        return (
+          <a
+            key={key}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${member.name} on ${label} (opens in a new tab)`}
+            title={label}
+            className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground")}
+          >
+            <Mark />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function TeamPage() {
   return (
     <>
@@ -49,28 +82,22 @@ export default function TeamPage() {
 
           <ul className="mt-10 grid gap-4 md:grid-cols-2">
             {team.map((member) => (
-              <li key={member.id} className="flex flex-col rounded-xl border bg-card p-6">
-                <div className="flex items-start justify-between gap-4">
+              <li key={member.id} className="@container flex flex-col rounded-xl border bg-card p-6">
+                <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <MemberAvatar member={member} className="size-12 text-sm" />
                     <div>
                       <h2 className="font-semibold">{member.name}</h2>
+                      {/* One line on wide cards; on narrow ones (phones, tablets) the focus gets its own line. */}
                       <p className="font-mono text-xs text-muted-foreground">
-                        Roll no. {member.rollNumber} · {member.focus}
+                        <span className="sr-only">Roll number </span>
+                        {member.rollNumber}
+                        <span className="hidden @sm:inline"> · </span>
+                        <span className="block @sm:inline">{member.focus}</span>
                       </p>
                     </div>
                   </div>
-                  {member.github && (
-                    <a
-                      href={member.github}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      GitHub
-                      <ArrowUpRight className="size-3.5" />
-                    </a>
-                  )}
+                  <ProfileLinks member={member} />
                 </div>
                 <ul className="mt-6 flex-1 divide-y border-y text-sm">
                   {antiPatterns

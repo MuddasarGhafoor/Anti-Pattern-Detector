@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMetadata({
 export default function DetectorPage() {
   return (
     <>
-      <SiteHeader wide cta={false} />
+      <SiteHeader />
       <main className="flex flex-1 flex-col">
         <h1 className="sr-only">Anti-pattern detector</h1>
         <DetectorLoader />

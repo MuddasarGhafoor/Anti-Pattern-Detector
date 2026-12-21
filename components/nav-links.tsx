@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { navLinks } from "@/lib/nav";
+import { Users } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { navLinks, teamLink } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 /** Header links; the current section is highlighted. */
@@ -27,5 +29,21 @@ export function NavLinks() {
         );
       })}
     </nav>
+  );
+}
+
+/** The team page as an icon next to the GitHub and theme icons; highlighted on the team page. */
+export function TeamLink() {
+  const active = usePathname() === teamLink.href;
+  return (
+    <Link
+      href={teamLink.href}
+      aria-label={teamLink.label}
+      title={teamLink.label}
+      aria-current={active ? "page" : undefined}
+      className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), active && "bg-muted text-foreground")}
+    >
+      <Users />
+    </Link>
   );
 }

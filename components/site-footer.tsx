@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Container } from "@/components/container";
 import { Logo } from "@/components/logo";
 import { site } from "@/content/site";
-import { navLinks } from "@/lib/nav";
+import { footerLinks } from "@/lib/nav";
 
 export function SiteFooter() {
   return (
@@ -15,7 +15,7 @@ export function SiteFooter() {
           </p>
         </div>
         <nav aria-label="Footer" className="flex gap-6 text-sm">
-          {navLinks.map((link) => (
+          {footerLinks.map((link) => (
             <Link key={link.href} href={link.href} className="text-muted-foreground transition-colors hover:text-foreground">
               {link.label}
             </Link>

@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  authors: team.map((member) => ({ name: member.name, url: member.github })),
+  authors: team.map((member) => ({ name: member.name, url: member.github ?? member.linkedin })),
   keywords: [
     "anti-patterns",
     "code smells",

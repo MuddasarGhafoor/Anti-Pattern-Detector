@@ -8,7 +8,7 @@
 
 Paste code or upload a file to see every place it uses one of 20 known anti-patterns, why each one hurts, and a one-click refactoring for the 14 that can be fixed safely. A Software Re-engineering group project at COMSATS University Islamabad, Lahore Campus.
 
-![Course](https://img.shields.io/badge/Course-Software_Re--engineering-3D63C9?style=for-the-badge)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-anti--pattern--detector.vercel.app-3D63C9?style=for-the-badge&logo=vercel&logoColor=white)](https://anti-pattern-detector.vercel.app/)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
@@ -17,6 +17,7 @@ Paste code or upload a file to see every place it uses one of 20 known anti-patt
 ![Babel](https://img.shields.io/badge/Parser-Babel_8-F9DC3E?logo=babel&logoColor=black)
 ![CodeMirror](https://img.shields.io/badge/Editor-CodeMirror_6-D30707)
 ![Runs in the browser](https://img.shields.io/badge/backend-none_needed-0d9488)
+![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3D63C9)](LICENSE)
 
 </div>
@@ -82,7 +83,7 @@ Everything runs in the browser. The code never leaves the page: there is no serv
 
 - A home page with a live analysis of an example.
 - A catalog of all 20 anti-patterns. Each has its own page with the anti-pattern in code, a refactored version, why it is a problem, how the detector finds it (with a link to the rule's source), how to fix it, and what the automatic fix produces. The marks and the fixed code on these pages come from running the real detector at build time.
-- A team page with each member's anti-patterns and rule folder.
+- A team page with each member's roll number, GitHub and LinkedIn, anti-patterns and rule folder.
 - Light and dark mode, works on phones, keyboard friendly, and respects reduced motion.
 
 ## The 20 anti-patterns
@@ -164,14 +165,14 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables or
 
 ### Try these
 
-Open `/detector?example=<id>` to load an example straight into the detector:
+Open `/detector?example=<id>` to load an example straight into the detector. The links open the live demo; locally, use the same paths on `localhost:3000`.
 
 | Example | Link | What to look for |
 | --- | --- | --- |
-| Tour | `/detector?example=tour` | Findings from all four members in one form, then Fix all and Compare |
-| One member's five | `/detector?example=muddasar` (or `nafeesa`, `abeera`, `daniyal`) | Every anti-pattern of one member in a single file |
-| Clean code | `/detector?example=clean` | A component with no findings |
-| One anti-pattern | `/detector?example=loose-equality` | Any anti-pattern's catalog example, by its id |
+| Tour | [`/detector?example=tour`](https://anti-pattern-detector.vercel.app/detector?example=tour) | Findings from all four members in one form, then Fix all and Compare |
+| One member's five | [`/detector?example=muddasar`](https://anti-pattern-detector.vercel.app/detector?example=muddasar) (or [`nafeesa`](https://anti-pattern-detector.vercel.app/detector?example=nafeesa), [`abeera`](https://anti-pattern-detector.vercel.app/detector?example=abeera), [`daniyal`](https://anti-pattern-detector.vercel.app/detector?example=daniyal)) | Every anti-pattern of one member in a single file |
+| Clean code | [`/detector?example=clean`](https://anti-pattern-detector.vercel.app/detector?example=clean) | A component with no findings |
+| One anti-pattern | [`/detector?example=loose-equality`](https://anti-pattern-detector.vercel.app/detector?example=loose-equality) | Any anti-pattern's catalog example, by its id |
 
 ## How it's built
 
@@ -221,9 +222,9 @@ components/
 content/
 ├── anti-patterns.ts       # The 20 anti-patterns: text, examples and sources
 ├── samples.ts             # Example files for the detector
-├── team.ts                # Members and roll numbers
+├── team.ts                # Members, roll numbers and profile links
 ├── home.ts                # Home page text and snippets
-└── site.ts                # Site name, course, university and the repo link
+└── site.ts                # Site name, course, university, live and repo links
 lib/
 ├── detector/              # The engine: parse, analyze, React helpers, edits, fixes, report
 └── rules/                 # One file per anti-pattern, in a folder per member
@@ -283,7 +284,9 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 
 ## Deployment
 
-The site is fully static, so it runs well on Vercel:
+The live site runs on Vercel: **[anti-pattern-detector.vercel.app](https://anti-pattern-detector.vercel.app/)**.
+
+The site is fully static, so your own copy needs no setup either:
 
 1. Import the repository into [Vercel](https://vercel.com/new).
 2. Keep the detected Next.js settings. No environment variables are needed.
@@ -293,19 +296,19 @@ Link previews, the sitemap (`/sitemap.xml`) and `robots.txt` use Vercel's produc
 
 ## Team
 
-| Member | Roll no. | Focus | Anti-patterns | Rules |
-| --- | ---: | --- | --- | --- |
-| Muddasar Ali Ghafoor | 62 | JavaScript | Variable Re-assign, Assignment in Conditional Statement, This-Assign, Extra Bind, Lengthy Lines | [`lib/rules/muddasar`](lib/rules/muddasar) |
-| Nafeesa Mushtaq | 96 | React | Force Update, Props in Initial State, Uncontrolled Components, JSX Outside the Render Method, Inheritance Instead of Composition | [`lib/rules/nafeesa`](lib/rules/nafeesa) |
-| Abeera | 4 | React | Direct DOM Manipulation, Too Many Props, Large Component, Large File, Multiple Booleans for State | [`lib/rules/abeera`](lib/rules/abeera) |
-| Muhammad Daniyal Aslam | 143 | JavaScript | Use of eval(), Loose Equality, Undeclared Variable, Use Before Define, Missing Curly Braces | [`lib/rules/daniyal`](lib/rules/daniyal) |
+| Member | Roll no. | Focus | Anti-patterns | Rules | Profiles |
+| --- | --- | --- | --- | --- | --- |
+| Muddasar Ali Ghafoor | SP24-BSE-062 | JavaScript | Variable Re-assign, Assignment in Conditional Statement, This-Assign, Extra Bind, Lengthy Lines | [`lib/rules/muddasar`](lib/rules/muddasar) | [GitHub](https://github.com/MuddasarGhafoor) · [LinkedIn](https://www.linkedin.com/in/muddasar-ali-ghafoor/) |
+| Nafeesa Mushtaq | SP24-BSE-096 | React | Force Update, Props in Initial State, Uncontrolled Components, JSX Outside the Render Method, Inheritance Instead of Composition | [`lib/rules/nafeesa`](lib/rules/nafeesa) | [GitHub](https://github.com/Nafeesa-Mushtaq) · [LinkedIn](https://www.linkedin.com/in/nafeesa-mushtaq-182abb350/) |
+| Abeera | SP24-BSE-004 | React | Direct DOM Manipulation, Too Many Props, Large Component, Large File, Multiple Booleans for State | [`lib/rules/abeera`](lib/rules/abeera) | [LinkedIn](https://www.linkedin.com/in/abeera-mustafa-87b50b41a/) |
+| Muhammad Daniyal Aslam | SP24-BSE-143 | JavaScript | Use of eval(), Loose Equality, Undeclared Variable, Use Before Define, Missing Curly Braces | [`lib/rules/daniyal`](lib/rules/daniyal) | [GitHub](https://github.com/danyalaslam43) · [LinkedIn](https://www.linkedin.com/in/danyalaslam43/) |
 
 ## Roadmap
 
 - [x] Assignment 1: detect all 20 anti-patterns in pasted or uploaded code
 - [x] Catalog with examples, explanations and sources
 - [x] Assignment 2 (started early): automatic fixes for 14 anti-patterns, with a before and after comparison
-- [ ] Deploy online
+- [x] Deploy online ([live demo](https://anti-pattern-detector.vercel.app/))
 - [ ] Guided refactoring steps for the other six
 - [ ] Check a whole folder at once
 
@@ -326,6 +329,6 @@ Released under the [MIT License](LICENSE). © 2026 Muddasar Ali Ghafoor, Nafeesa
 
 <div align="center">
 
-Built by [MuddasarGhafoor](https://github.com/MuddasarGhafoor) with Nafeesa Mushtaq, Abeera and Muhammad Daniyal Aslam
+Built by [MuddasarGhafoor](https://github.com/MuddasarGhafoor) with [Nafeesa Mushtaq](https://github.com/Nafeesa-Mushtaq), Abeera and [Muhammad Daniyal Aslam](https://github.com/danyalaslam43) · [Live demo](https://anti-pattern-detector.vercel.app/)
 
 </div>

@@ -10,6 +10,8 @@ export const site = {
   previewAlt: "Anti-Pattern Detector: find and fix 20 JavaScript and React anti-patterns",
   course: "Software Re-engineering",
   university: "COMSATS University Islamabad, Lahore Campus",
+  /** The live site on Vercel (also the fallback address in lib/site-url.ts). */
+  url: "https://anti-pattern-detector.vercel.app",
   /** The source code, linked from the GitHub icon in the header and from each rule. */
   repoUrl: "https://github.com/MuddasarGhafoor/Anti-Pattern-Detector",
 };
