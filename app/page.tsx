@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, WandSparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { CodeBlock } from "@/components/code/code-block";
 import { Container } from "@/components/container";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -11,13 +11,12 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { antiPatternById, antiPatterns } from "@/content/anti-patterns";
-import { heroSnippet, internals, refactorSnippet, steps } from "@/content/home";
+import { exampleSnippet, heroSnippet, internals, steps } from "@/content/home";
 import { papers } from "@/content/papers";
 import { site } from "@/content/site";
 import { team } from "@/content/team";
-import { analyze, fixAll } from "@/lib/detector/analyze";
+import { analyze } from "@/lib/detector/analyze";
 import { plainMessage } from "@/lib/detector/report";
-import { canFix } from "@/lib/edition";
 import { marksFromFindings } from "@/lib/marks";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +30,7 @@ function findingsOf(code: string, fileName: string) {
 
 export default function Home() {
   const heroFindings = findingsOf(heroSnippet.code, heroSnippet.fileName);
-  const beforeFindings = findingsOf(refactorSnippet.code, refactorSnippet.fileName);
-  const after = canFix ? fixAll(refactorSnippet.code, { fileName: refactorSnippet.fileName }) : null;
+  const exampleFindings = findingsOf(exampleSnippet.code, exampleSnippet.fileName);
 
   return (
     <>
@@ -51,14 +49,12 @@ export default function Home() {
                 </StaggerItem>
                 <StaggerItem>
                   <h1 className="mt-4 text-4xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl">
-                    Find the anti-patterns in your JavaScript and React code.
-                    {canFix && <span className="text-primary"> Then fix them all.</span>}
+                    Find the anti-patterns in your <span className="text-primary">JavaScript and React</span> code.
                   </h1>
                 </StaggerItem>
                 <StaggerItem>
                   <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
                     Paste a file and see every place it uses one of 20 anti-patterns from research papers, and why each one hurts.
-                    {canFix && " Every finding comes with an automatic fix, based on the solution in the paper."}
                   </p>
                 </StaggerItem>
                 <StaggerItem className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -74,7 +70,7 @@ export default function Home() {
                   <dl className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t pt-6">
                     {[
                       { value: antiPatterns.length, label: "anti-patterns" },
-                      canFix ? { value: antiPatterns.length, label: "automatic fixes" } : { value: papers.length, label: "research papers" },
+                      { value: papers.length, label: "research papers" },
                       { value: team.length, label: "members" },
                     ].map((stat) => (
                       <div key={stat.label}>
@@ -97,13 +93,7 @@ export default function Home() {
                   </div>
                   <CodeBlock code={heroSnippet.code} marks={marksFromFindings(heroFindings)} className="rounded-none border-0" />
                   <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
-                    <span>{canFix ? "All of them can be fixed automatically" : "Found by the detector when this page was built"}</span>
-                    {canFix && (
-                      <span className="inline-flex items-center gap-1 font-medium text-primary">
-                        <WandSparkles className="size-3.5" />
-                        Fix all
-                      </span>
-                    )}
+                    <span>Found by the detector when this page was built</span>
                   </div>
                 </div>
               </FadeIn>
@@ -111,7 +101,7 @@ export default function Home() {
           </section>
 
           {/* How it works */}
-          <Section id="how-it-works" eyebrow="01 / How it works" title={canFix ? "Three steps from messy to clean" : "Three steps to a clear answer"}>
+          <Section id="how-it-works" eyebrow="01 / How it works" title="Three steps to a clear answer">
             <Stagger as="ol" className="grid gap-x-8 gap-y-10 sm:grid-cols-3">
               {steps.map((step, index) => (
                 <StaggerItem as="li" key={step.title} className="border-t pt-6">
@@ -123,45 +113,30 @@ export default function Home() {
             </Stagger>
           </Section>
 
-          {/* One file with its findings (and, in the refactoring version, after Fix all) */}
+          {/* One file with its findings */}
           <Section
-            id={canFix ? "refactoring" : "findings"}
-            eyebrow={canFix ? "02 / Refactoring" : "02 / Findings"}
-            title={canFix ? "The same file, before and after" : "What a result looks like"}
-            intro={
-              canFix
-                ? "The detector marks the anti-patterns, and Fix all rewrites them the way the papers suggest."
-                : "Each finding points at the exact code, names the anti-pattern and says what's wrong."
-            }
+            id="findings"
+            eyebrow="02 / Findings"
+            title="What a result looks like"
+            intro="Each finding points at the exact code, names the anti-pattern and says what's wrong."
           >
-            <div className={cn("grid gap-4", after && "lg:grid-cols-2")}>
-              <FadeIn className="min-w-0">
-                <CodeBlock
-                  code={refactorSnippet.code}
-                  marks={marksFromFindings(beforeFindings)}
-                  tone="removed"
-                  title={after ? `Before · ${beforeFindings.length} findings` : `${refactorSnippet.fileName} · ${beforeFindings.length} findings`}
-                />
-              </FadeIn>
-              {after && (
-                <FadeIn delay={0.1} className="min-w-0">
-                  <CodeBlock
-                    code={after.code}
-                    tone="added"
-                    title={`After Fix all · ${findingsOf(after.code, refactorSnippet.fileName).length} findings`}
-                  />
-                </FadeIn>
-              )}
-            </div>
-            <ul className={cn("mt-8 grid gap-3 text-sm sm:grid-cols-2", canFix && "lg:grid-cols-4")}>
-              {beforeFindings.map((finding) => (
+            <FadeIn className="min-w-0">
+              <CodeBlock
+                code={exampleSnippet.code}
+                marks={marksFromFindings(exampleFindings)}
+                tone="removed"
+                title={`${exampleSnippet.fileName} · ${exampleFindings.length} findings`}
+              />
+            </FadeIn>
+            <ul className="mt-8 grid gap-3 text-sm sm:grid-cols-2">
+              {exampleFindings.map((finding) => (
                 <li key={finding.key} className="flex gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <SeverityDot severity={antiPatternById[finding.ruleId].severity} className="mt-1.5" />
                   <span>
                     <span className="font-medium">{antiPatternById[finding.ruleId].name}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      on line {finding.line}: {plainMessage(finding.fix?.label ?? finding.message)}
+                      on line {finding.line}: {plainMessage(finding.message)}
                     </span>
                   </span>
                 </li>
@@ -220,7 +195,7 @@ export default function Home() {
           </Section>
 
           {/* The research papers */}
-          <Section id="papers" eyebrow="04 / Research" title="Three papers, problem and solution" intro="Each paper describes the anti-patterns and how to get rid of them.">
+          <Section id="papers" eyebrow="04 / Research" title="Three research papers" intro="Every anti-pattern on this site comes from one of these papers.">
             <Stagger as="ul" className="grid gap-4 lg:grid-cols-3">
               {papers.map((paper) => (
                 <StaggerItem as="li" key={paper.id} className="flex flex-col rounded-xl border bg-card p-6">

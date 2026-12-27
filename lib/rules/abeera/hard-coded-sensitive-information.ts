@@ -94,7 +94,7 @@ export const hardCodedSensitiveInformation: Rule<HardCodedSecret> = {
         const variable = variableFor(name, value);
         const what = format?.endsWith("_URL") ? "This address has a user name and password in it" : named ? `\`${named.name}\` is written in the code` : "This key is written in the code";
         hits.push({
-          message: `${what}, so everyone who can read the code has it. Keep it in an environment variable.`,
+          message: `${what}, so everyone who can read the code has it.`,
           from: node.start!,
           to: node.end!,
           target: { value: node, variable, inJsx: path.parentPath?.isJSXAttribute() ?? false },

@@ -132,7 +132,7 @@ export const controlledComponent: Rule<ControlledField> = {
 
         const name = state.value.identifier.name;
         hits.push({
-          message: `\`${name}\` is only read in event code, but as state it renders the whole component again on every change. Let the field keep its own value and read it with a ref.`,
+          message: `\`${name}\` is only read in event code, but as state it renders the whole component again on every change.`,
           from: field.valueAttribute.start!,
           to: field.valueAttribute.end!,
           target: { state, ...field, reads, writes },

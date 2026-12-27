@@ -4,7 +4,6 @@ import { memberById, team } from "@/content/team";
 import type { ActivitySession } from "@/lib/activity";
 import type { QualitySummary } from "@/lib/detector/quality";
 import type { AnalysisResult } from "@/lib/detector/types";
-import { canFix } from "@/lib/edition";
 
 /** Strips the backticks used for inline code in finding messages. */
 export function plainMessage(message: string) {
@@ -53,8 +52,7 @@ export function buildReport(fileName: string, result: AnalysisResult): string {
       lines.push("", `### ${pattern.name} (${severityLabel[pattern.severity].toLowerCase()}, ${findings.length})`, "");
       for (const finding of findings) {
         const where = finding.line === finding.endLine ? `Line ${finding.line}` : `Lines ${finding.line}-${finding.endLine}`;
-        const fix = finding.fix ? ` Auto-fix: ${plainMessage(finding.fix.label)}.` : "";
-        lines.push(`- ${where}: ${plainMessage(finding.message)}${fix}`);
+        lines.push(`- ${where}: ${plainMessage(finding.message)}`);
       }
     }
   }
@@ -69,7 +67,6 @@ type QualityReportInput = {
   /** The code as it was shared (null when there's no history). */
   shared: QualitySummary | null;
   session: ActivitySession | null;
-  fixedAutomatically: number;
   /** Local date and time, e.g. "21 Dec 2026, 5:31 AM". */
   formatTime: (at: number) => string;
 };
@@ -84,7 +81,7 @@ const sourceText: Record<ActivitySession["source"], string> = {
 };
 
 /** The report page as Markdown: score, before and after, charts as tables, history and findings. */
-export function buildQualityReport({ fileName, result, now, shared, session, fixedAutomatically, formatTime }: QualityReportInput): string {
+export function buildQualityReport({ fileName, result, now, shared, session, formatTime }: QualityReportInput): string {
   const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`;
   const both = (pick: (summary: QualitySummary) => string | number) => (shared ? [pick(shared), pick(now)] : [pick(now)]);
   const head = shared ? ["", "When shared", "Now"] : ["", "Now"];
@@ -105,12 +102,6 @@ export function buildQualityReport({ fileName, result, now, shared, session, fix
     `- Language: ${result.language === "typescript" ? "TypeScript" : "JavaScript"}${result.isReact ? " (React)" : ""}, ${result.lineCount} lines`,
   ];
   if (session) lines.push(`- Shared: ${formatTime(session.sharedAt)} (${sourceText[session.source]})`);
-  if (session && canFix) {
-    const fixes = session.events.filter((event) => event.kind === "fix" || event.kind === "fix-all").length;
-    lines.push(
-      `- Fixed automatically: ${fixedAutomatically} ${fixedAutomatically === 1 ? "finding" : "findings"} in ${fixes} ${fixes === 1 ? "fix" : "fixes"}`,
-    );
-  }
   lines.push(
     "",
     "## By member",
@@ -143,12 +134,11 @@ export function buildQualityReport({ fileName, result, now, shared, session, fix
   if (result.findings.length === 0) {
     lines.push("No anti-patterns found.");
   } else {
-    const columns = ["Line", "Anti-pattern", "Severity", "Finding", ...(canFix ? ["Automatic fix"] : [])];
+    const columns = ["Line", "Anti-pattern", "Severity", "Finding"];
     lines.push(row(columns), row(columns.map(() => "---")));
     for (const finding of result.findings) {
       const pattern = antiPatternById[finding.ruleId];
-      const fix = finding.fix ? [plainMessage(finding.fix.label)] : [];
-      lines.push(row([finding.line, pattern.name, severityLabel[pattern.severity], plainMessage(finding.message).replace(/\|/g, "\\|"), ...fix]));
+      lines.push(row([finding.line, pattern.name, severityLabel[pattern.severity], plainMessage(finding.message).replace(/\|/g, "\\|")]));
     }
   }
   lines.push(

@@ -7,10 +7,8 @@ import {
   CircleCheck,
   ClipboardCopy,
   FileCodeCorner,
-  Info,
   LoaderCircle,
   TriangleAlert,
-  WandSparkles,
 } from "lucide-react";
 import { antiPatternById, antiPatternIds, antiPatterns, type Severity } from "@/content/anti-patterns";
 import { team, type MemberId } from "@/content/team";
@@ -21,7 +19,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding, ParseError } from "@/lib/detector/types";
-import { canFix } from "@/lib/edition";
 import { cn } from "@/lib/utils";
 
 export type MemberFilter = "all" | MemberId;
@@ -33,11 +30,7 @@ type ResultsPanelProps = {
   checking: boolean;
   filter: MemberFilter;
   onFilterChange: (filter: MemberFilter) => void;
-  /** Key of the finding whose fix is running, or "all". */
-  pending: string | null;
   onReveal: (finding: Finding) => void;
-  onFix: (finding: Finding) => void;
-  onFixAll: () => void;
   onCopyReport: () => void;
   onShowError: (error: ParseError) => void;
   onLoadExample: () => void;
@@ -57,19 +50,7 @@ function EmptyState({ icon, title, children }: { icon: React.ReactNode; title: s
   );
 }
 
-function FindingRow({
-  finding,
-  pending,
-  onReveal,
-  onFix,
-}: {
-  finding: Finding;
-  pending: string | null;
-  onReveal: (finding: Finding) => void;
-  onFix: (finding: Finding) => void;
-}) {
-  const fix = finding.fix;
-  const running = pending === finding.key || pending === "all";
+function FindingRow({ finding, onReveal }: { finding: Finding; onReveal: (finding: Finding) => void }) {
   return (
     <li className="px-3 py-2.5">
       <button
@@ -82,49 +63,18 @@ function FindingRow({
           <InlineCode text={finding.message} />
         </span>
       </button>
-      {fix && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 pl-[4.25rem]">
-          <Button size="xs" variant="outline" disabled={pending !== null} onClick={() => onFix(finding)}>
-            {running ? <LoaderCircle className="animate-spin" /> : <WandSparkles />}
-            <span className="max-w-56 truncate">
-              <InlineCode text={fix.label} className="bg-transparent px-0" />
-            </span>
-          </Button>
-          {fix.caution && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="About this fix"
-                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-                  />
-                }
-              >
-                <Info className="size-3.5" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-64">
-                <InlineCode text={fix.caution} className="bg-background/15 text-background" />
-              </TooltipContent>
-            </Tooltip>
-          )}
-        </div>
-      )}
     </li>
   );
 }
 
-/** Findings grouped by member and anti-pattern, with filters, a copyable report and (in the refactoring version) fixes. */
+/** Findings grouped by member and anti-pattern, with filters and a copyable report. */
 export function ResultsPanel({
   result,
   settings,
   checking,
   filter,
   onFilterChange,
-  pending,
   onReveal,
-  onFix,
-  onFixAll,
   onCopyReport,
   onShowError,
   onLoadExample,
@@ -137,7 +87,6 @@ export function ResultsPanel({
     severityCounts[pattern.severity]++;
     memberCounts.set(pattern.owner, (memberCounts.get(pattern.owner) ?? 0) + 1);
   }
-  const fixable = findings.filter((finding) => finding.fix).length;
   const visible = filter === "all" ? findings : findings.filter((finding) => antiPatternById[finding.ruleId].owner === filter);
   const enabledCount = antiPatternIds.length - settings.disabled.length;
   const skippedReact =
@@ -178,12 +127,6 @@ export function ResultsPanel({
               </TooltipTrigger>
               <TooltipContent>Copy a Markdown report</TooltipContent>
             </Tooltip>
-            {canFix && (
-              <Button size="sm" disabled={fixable === 0 || pending !== null} onClick={onFixAll}>
-                {pending === "all" ? <LoaderCircle className="animate-spin" /> : <WandSparkles />}
-                Fix all{fixable > 0 && <span className="font-mono">{fixable}</span>}
-              </Button>
-            )}
           </div>
         </div>
 
@@ -237,7 +180,7 @@ export function ResultsPanel({
           <EmptyState icon={<TriangleAlert className="size-5 text-high" />} title="This code doesn't parse">
             <p className="font-mono text-xs break-words">{result.error.message}</p>
             <p className="mt-2">
-              Line {result.error.line}, column {result.error.column + 1}. Fix the syntax error and the checks run again.
+              Line {result.error.line}, column {result.error.column + 1}. Correct it and the checks run again.
             </p>
             <Button variant="outline" size="sm" className="mt-4" onClick={() => onShowError(result.error)}>
               Show the error
@@ -288,13 +231,7 @@ export function ResultsPanel({
                       </div>
                       <ul className="divide-y">
                         {items.map((finding) => (
-                          <FindingRow
-                            key={finding.key}
-                            finding={finding}
-                            pending={pending}
-                            onReveal={onReveal}
-                            onFix={onFix}
-                          />
+                          <FindingRow key={finding.key} finding={finding} onReveal={onReveal} />
                         ))}
                       </ul>
                     </div>

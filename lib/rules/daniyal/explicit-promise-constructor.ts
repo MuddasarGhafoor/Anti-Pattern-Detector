@@ -45,7 +45,7 @@ export const explicitPromiseConstructor: Rule<WrappedPromise> = {
         const target = classify(found);
         if (!target) return;
         hits.push({
-          message: "This `new Promise` only passes on the result of another promise. Return that promise itself.",
+          message: "This `new Promise` only passes on the result of another promise, so it adds nothing but a place for mistakes.",
           from: path.node.start!,
           to: found.executor.node.params.at(-1)!.end!,
           target,

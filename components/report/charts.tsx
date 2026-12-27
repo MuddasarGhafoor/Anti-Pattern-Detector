@@ -6,7 +6,6 @@ import { severityLabel, type Severity } from "@/content/anti-patterns";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { percent } from "@/lib/detector/quality";
-import { canFix } from "@/lib/edition";
 import { cn } from "@/lib/utils";
 
 /*
@@ -281,7 +280,7 @@ export function Meter({ label, value, total, detail }: { label: string; value: n
   );
 }
 
-export type TimelinePoint = { at: number; label: string; /** An automatic fix (drawn as a diamond). */ auto: boolean; value: number | null };
+export type TimelinePoint = { at: number; label: string; value: number | null };
 
 /** Round numbers for the value axis: 0 up to a "nice" maximum in at most four steps. */
 function niceScale(largest: number) {
@@ -294,7 +293,7 @@ function niceScale(largest: number) {
 
 /**
  * A line chart of one measure (findings or score) over the changes in the detector. Each change
- * is one step on the x axis, so a burst of fixes doesn't squash into one spot. Hover or focus it
+ * is one step on the x axis, so a burst of edits doesn't squash into one spot. Hover or focus it
  * and use the arrow keys to read each point.
  */
 export function Timeline({
@@ -332,7 +331,7 @@ export function Timeline({
   if (run.length) runs.push(run);
   const path = (indexes: number[]) => indexes.map((index, step) => `${step ? "L" : "M"}${x(index)},${y(points[index].value!)}`).join("");
   const area = (indexes: number[]) => `${path(indexes)}L${x(indexes.at(-1)!)},${y(0)}L${x(indexes[0])},${y(0)}Z`;
-  // With many changes, mark only the automatic fixes, the ends and the point being read.
+  // With many changes, mark only the ends and the point being read.
   const markAll = count <= 60;
 
   function nearest(clientX: number) {
@@ -357,26 +356,10 @@ export function Timeline({
   const tipX = active !== null ? x(active) : 0;
   const tipY = point?.value != null ? y(point.value) : margin.top;
   const align = tipX < 90 ? "start" : tipX > width - 90 ? "end" : "center";
-  const marker = (index: number, size: number) => {
-    const cx = x(index);
-    const cy = y(points[index].value!);
-    return points[index].auto ? (
-      <path d={`M${cx},${cy - size - 1}L${cx + size + 1},${cy}L${cx},${cy + size + 1}L${cx - size - 1},${cy}Z`} />
-    ) : (
-      <circle cx={cx} cy={cy} r={size} />
-    );
-  };
+  const marker = (index: number, size: number) => <circle cx={x(index)} cy={y(points[index].value!)} r={size} />;
 
   return (
     <div className="space-y-3">
-      {canFix && (
-        <Legend
-          items={[
-            { label: "Change", swatch: "bg-primary", shape: "circle" },
-            { label: "Automatic fix", swatch: "bg-primary", shape: "diamond" },
-          ]}
-        />
-      )}
       <div
         ref={box}
         tabIndex={0}
@@ -420,7 +403,7 @@ export function Timeline({
             )}
             <g className="fill-primary stroke-card" strokeWidth={2}>
               {points.map((item, index) =>
-                item.value !== null && index !== active && (markAll || item.auto || index === 0 || index === count - 1) ? (
+                item.value !== null && index !== active && (markAll || index === 0 || index === count - 1) ? (
                   <g key={index}>{marker(index, 5)}</g>
                 ) : null,
               )}

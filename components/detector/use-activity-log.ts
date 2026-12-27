@@ -14,7 +14,7 @@ import {
 import type { DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult } from "@/lib/detector/types";
 
-/** What the next change to the code is: a fresh start, going back to earlier code, or a fix, undo and so on. */
+/** What the next change to the code is: a fresh start, or going back to earlier code. */
 export type PendingChange =
   | { kind: "shared"; source: ShareSource; label: string }
   | { kind: "resume"; session: ActivitySession; label: string }
@@ -34,8 +34,8 @@ type Checked = { code: string; fileName: string; settings: DetectorSettings; res
 const PENDING_MS = 5000;
 
 /**
- * Keeps the history of the code for the report page: when it was shared, and every edit, fix
- * and undo with the findings after it. Call `expect()` right before a change to say what it is;
+ * Keeps the history of the code for the report page: when it was shared, and every edit
+ * with the findings after it. Call `expect()` right before a change to say what it is;
  * any other change is an edit.
  */
 export function useActivityLog(analysis: Checked, arrival: Arrival) {

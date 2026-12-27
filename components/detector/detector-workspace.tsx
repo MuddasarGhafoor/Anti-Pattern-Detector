@@ -3,28 +3,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Diagnostic } from "@codemirror/lint";
-import { ClipboardCopy, Columns2, Download, Eraser, FileCodeCorner, RotateCcw, Rows2, Settings2, Upload } from "lucide-react";
+import { ClipboardCopy, Download, Eraser, FileCodeCorner, Settings2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { antiPatternById, type Severity } from "@/content/anti-patterns";
 import { sampleById, samples, tourSample, type Sample } from "@/content/samples";
 import { CodeEditor, type CodeEditorHandle } from "@/components/detector/code-editor";
-import { CompareView } from "@/components/detector/compare-view";
 import { ExamplesMenu } from "@/components/detector/examples-menu";
 import { ResultsPanel, type MemberFilter } from "@/components/detector/results-panel";
 import { SettingsDialog } from "@/components/detector/settings-dialog";
 import { useActivityLog, type Arrival, type PendingChange } from "@/components/detector/use-activity-log";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { analyze, applyFix, fixAll } from "@/lib/detector/analyze";
+import { analyze } from "@/lib/detector/analyze";
 import { buildReport, plainMessage } from "@/lib/detector/report";
 import { normalizeSettings, type DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding } from "@/lib/detector/types";
-import { hashCode, type NewEvent } from "@/lib/activity";
-import { canFix } from "@/lib/edition";
+import { hashCode } from "@/lib/activity";
 import { readJSON, storageKeys, writeJSON } from "@/lib/storage";
-import { cn } from "@/lib/utils";
 
 const CODE_KEY = storageKeys.code;
 const SETTINGS_KEY = storageKeys.settings;
@@ -107,11 +103,6 @@ function renderDiagnostic(title: string, message: string) {
   return root;
 }
 
-/** Lets the browser paint (a spinner) before a long synchronous job starts. */
-function nextPaint() {
-  return new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-}
-
 function ToolbarButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
     <Tooltip>
@@ -123,7 +114,7 @@ function ToolbarButton({ label, onClick, disabled, children }: { label: string; 
   );
 }
 
-/** The detector: code editor on the left, findings (and their fixes, see lib/edition.ts) on the right. */
+/** The detector: code editor on the left, findings on the right. */
 export function DetectorWorkspace() {
   const searchParams = useSearchParams();
   const [initial] = useState(() => loadInitial(searchParams.get("example")));
@@ -131,23 +122,15 @@ export function DetectorWorkspace() {
   const [fileName, setFileName] = useState(initial.fileName);
   const [settings, setSettings] = useState(() => normalizeSettings(readJSON(SETTINGS_KEY)));
   const [analysis, setAnalysis] = useState(() => runAnalysis(initial.code, initial.fileName, settings));
-  /** The code before the first fix, for the before/after view. */
-  const [baseline, setBaseline] = useState<string | null>(null);
-  const [view, setView] = useState<"code" | "compare">("code");
-  const [layout, setLayout] = useState<"split" | "unified">(() =>
-    window.matchMedia("(min-width: 1024px)").matches ? "split" : "unified",
-  );
   const [filter, setFilter] = useState<MemberFilter>("all");
-  const [pending, setPending] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   const editor = useRef<CodeEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  // Latest values for callbacks that run later (async fixes, toasts, editor actions).
+  // Latest values for callbacks that run later (toasts, leaving the page).
   const codeRef = useRef(code);
   const fileNameRef = useRef(fileName);
-  const fixRef = useRef<(finding: Finding) => void>(() => {});
 
   const stale = analysis.code !== code || analysis.fileName !== fileName || analysis.settings !== settings;
   const result = analysis.result;
@@ -208,7 +191,7 @@ export function DetectorWorkspace() {
     }
   }, [initial, activity]);
 
-  /** Swaps in new code (example, upload, fix) and checks it right away. */
+  /** Swaps in new code (example, upload) and checks it right away. */
   function replaceCode(next: string, nextFileName = fileName) {
     setCode(next);
     setFileName(nextFileName);
@@ -221,15 +204,13 @@ export function DetectorWorkspace() {
   }
 
   /**
-   * Starts over with new code: no before/after, no filter. Offers Undo when it replaced the
+   * Starts over with new code and no filter. Offers Undo when it replaced the
    * user's own code. `change` tells the activity history what happened (a new start or a restore).
    */
   function startWith(next: string, nextFileName: string, message?: string, change?: PendingChange) {
     const previous = { code, fileName, session: activity.current() };
     if (change) activity.expect(change);
     replaceCode(next, nextFileName);
-    setBaseline(null);
-    setView("code");
     setFilter("all");
     const own = previous.code.trim() !== "" && !samples.some((sample) => sample.code === previous.code);
     if (message || own) {
@@ -255,7 +236,6 @@ export function DetectorWorkspace() {
   /** A paste replaced all the code: treat it like opening a new file. */
   function pastedNewCode() {
     activity.expect({ kind: "shared", source: "paste", label: "Pasted code" });
-    setBaseline(null);
     setFilter("all");
   }
 
@@ -286,101 +266,9 @@ export function DetectorWorkspace() {
     );
   }
 
-  function undoFix(before: string, after: string) {
-    if (codeRef.current !== after) {
-      toast("The code has changed since then. Use Ctrl+Z in the editor to step back.");
-      return;
-    }
-    activity.expect({ kind: "undo", label: "Undid a fix" });
-    replaceCode(before);
-    setBaseline((current) => (current === before ? null : current));
-  }
-
-  function commitFix(before: string, after: string, change: NewEvent, message: string, offerCompare: boolean, description?: string) {
-    setBaseline((current) => current ?? before);
-    activity.expect(change);
-    replaceCode(after);
-    toast.success(message, {
-      description,
-      action: { label: "Undo", onClick: () => undoFix(before, after) },
-      cancel: offerCompare ? { label: "Compare", onClick: () => setView("compare") } : undefined,
-    });
-  }
-
-  async function fixOne(finding: Finding) {
-    if (pending) return;
-    const target = currentFinding(finding);
-    if (!target?.fix) {
-      toast("The code changed, so this finding moved. Try the fix again.");
-      return;
-    }
-    const before = code;
-    setPending(target.key);
-    try {
-      await nextPaint();
-      const after = applyFix(before, target, fileName);
-      if (codeRef.current !== before) {
-        toast("The code changed while the fix ran, so it wasn't applied.");
-        return;
-      }
-      const name = antiPatternById[target.ruleId].name;
-      if (after !== before) commitFix(before, after, { kind: "fix", label: `Fixed: ${name}`, ruleId: target.ruleId }, `Fixed: ${name}`, false);
-    } catch {
-      toast.error("This fix couldn't be applied to the code.");
-    } finally {
-      setPending(null);
-    }
-  }
-
-  async function fixEverything() {
-    if (pending) return;
-    const before = code;
-    setPending("all");
-    try {
-      await nextPaint();
-      const { code: after, applied } = fixAll(before, { settings, fileName });
-      if (codeRef.current !== before) {
-        toast("The code changed while fixing, so nothing was applied.");
-        return;
-      }
-      if (applied === 0 || after === before) {
-        toast("There is nothing left to fix.");
-        return;
-      }
-      // Count findings, not edits: a fix can uncover a follow-up that Fix all also handles.
-      const count = (source: string) => {
-        const checked = analyze(source, { settings, fileName });
-        return checked.ok ? checked.findings.length : 0;
-      };
-      const left = count(after);
-      const fixed = count(before) - left;
-      const message =
-        fixed > 0
-          ? `Fixed ${fixed} ${fixed === 1 ? "finding" : "findings"}`
-          : `Applied ${applied} ${applied === 1 ? "fix" : "fixes"}`;
-      commitFix(
-        before,
-        after,
-        { kind: "fix-all", label: `Fix all: ${message.toLowerCase()}` },
-        message,
-        true,
-        left === 0 ? "No findings left." : `${left} left.`,
-      );
-    } catch {
-      toast.error("Fix all couldn't finish.");
-    } finally {
-      setPending(null);
-    }
-  }
-
-  useEffect(() => {
-    fixRef.current = (finding) => void fixOne(finding);
-  });
-
   function reveal(finding: Finding) {
     const target = currentFinding(finding) ?? finding;
-    setView("code");
-    requestAnimationFrame(() => editor.current?.reveal(target.from, target.to));
+    editor.current?.reveal(target.from, target.to);
   }
 
   async function copy(text: string, message: string) {
@@ -419,7 +307,6 @@ export function DetectorWorkspace() {
         source: pattern.name,
         message: `${pattern.name}: ${plainMessage(finding.message)}`,
         renderMessage: () => renderDiagnostic(pattern.name, finding.message),
-        actions: finding.fix ? [{ name: plainMessage(finding.fix.label), apply: () => fixRef.current(finding) }] : [],
       };
     });
   }, [analysis]);
@@ -462,23 +349,7 @@ export function DetectorWorkspace() {
             }}
           />
           <div className="ml-auto flex items-center gap-1">
-            {canFix && (
-              <ToggleGroup
-                value={[view]}
-                onValueChange={(value) => value[0] && setView(value[0] as "code" | "compare")}
-                variant="outline"
-                size="sm"
-                spacing={0}
-                aria-label="View"
-              >
-                <ToggleGroupItem value="code">Code</ToggleGroupItem>
-                <ToggleGroupItem value="compare" className="gap-1.5">
-                  Compare
-                  {baseline !== null && <span aria-label="has changes" className="size-1.5 rounded-full bg-primary" />}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            )}
-            <div className="ml-1 flex items-center">
+            <div className="flex items-center">
               <ToolbarButton label="Copy code" onClick={() => void copy(code, "Code copied")} disabled={!code}>
                 <ClipboardCopy />
               </ToolbarButton>
@@ -495,7 +366,7 @@ export function DetectorWorkspace() {
           </div>
         </div>
 
-        {/* Editor / compare */}
+        {/* Editor */}
         <div
           className="relative h-[60dvh] min-h-0 bg-code lg:h-auto lg:flex-1"
           onDragOverCapture={(event) => {
@@ -516,7 +387,7 @@ export function DetectorWorkspace() {
             if (file) void openFile(file);
           }}
         >
-          <div className={cn("h-full", view !== "code" && "hidden")}>
+          <div className="h-full">
             <CodeEditor
               ref={editor}
               value={code}
@@ -526,54 +397,6 @@ export function DetectorWorkspace() {
               typescript={typescript}
             />
           </div>
-          {view === "compare" &&
-            (baseline === null ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-                <Columns2 className="size-6 text-muted-foreground" />
-                <p className="text-sm font-medium">Nothing to compare yet</p>
-                <p className="max-w-sm text-sm text-pretty text-muted-foreground">
-                  Apply a fix or use Fix all. The original code then shows next to the refactored code, with every change highlighted.
-                </p>
-              </div>
-            ) : (
-              <div className="flex h-full flex-col">
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-background px-4 py-2 text-xs text-muted-foreground">
-                  <span>
-                    {layout === "split" ? "Original on the left, refactored on the right" : "Removed lines in red, added lines in green"}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <ToggleGroup
-                      value={[layout]}
-                      onValueChange={(value) => value[0] && setLayout(value[0] as "split" | "unified")}
-                      variant="outline"
-                      size="sm"
-                      spacing={0}
-                      aria-label="Compare layout"
-                    >
-                      <ToggleGroupItem value="split" aria-label="Side by side">
-                        <Columns2 />
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="unified" aria-label="One column">
-                        <Rows2 />
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        startWith(baseline, fileName, "Restored the original code", { kind: "restore", label: "Restored the original code" })
-                      }
-                    >
-                      <RotateCcw />
-                      Restore original
-                    </Button>
-                  </span>
-                </div>
-                <div className="min-h-0 flex-1">
-                  <CompareView original={baseline} current={code} typescript={typescript} layout={layout} />
-                </div>
-              </div>
-            ))}
           {dragging && (
             <div className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-background/85 text-sm font-medium">
               Drop the file to check it
@@ -607,15 +430,9 @@ export function DetectorWorkspace() {
         checking={stale}
         filter={filter}
         onFilterChange={setFilter}
-        pending={pending}
         onReveal={reveal}
-        onFix={(finding) => void fixOne(finding)}
-        onFixAll={() => void fixEverything()}
         onCopyReport={() => result && void copy(buildReport(fileName, result), "Report copied as Markdown")}
-        onShowError={(error) => {
-          setView("code");
-          requestAnimationFrame(() => editor.current?.reveal(error.offset, error.offset));
-        }}
+        onShowError={(error) => editor.current?.reveal(error.offset, error.offset)}
         onLoadExample={() =>
           startWith(tourSample.code, tourSample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(tourSample) })
         }

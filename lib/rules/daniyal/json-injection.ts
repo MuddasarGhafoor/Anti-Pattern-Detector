@@ -109,7 +109,7 @@ export const jsonInjection: Rule<JsonByHand> = {
       if (encoded) return;
       const parsed = parentPath?.isCallExpression() && memberChain(parentPath.node.callee)?.join(".") === "JSON.parse" ? parentPath.node : null;
       hits.push({
-        message: "This JSON is put together by hand, so a quote in one of the values can add or change data. `JSON.stringify` escapes them.",
+        message: "This JSON is put together by hand, so a quote in one of the values can add or change data.",
         from: node.start!,
         to: node.end!,
         target: { kind: "build", node: parsed ?? node, ...read },
@@ -129,7 +129,7 @@ export const jsonInjection: Rule<JsonByHand> = {
         }
         if (!json) return;
         hits.push({
-          message: "This reads JSON by running it as code, so any code in the data runs too. `JSON.parse` only reads data.",
+          message: "This reads JSON by running it as code, so any code in the data runs too.",
           from: path.node.start!,
           to: path.node.end!,
           target: { kind: "eval", call: path.node, json },

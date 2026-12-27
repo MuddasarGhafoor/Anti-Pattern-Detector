@@ -39,7 +39,6 @@ export const metadata: Metadata = {
     "promises",
     "JavaScript security",
     "static analysis",
-    "refactoring",
     "software re-engineering",
     "COMSATS",
   ],

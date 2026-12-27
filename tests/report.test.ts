@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { antiPatternById, antiPatterns, type AntiPatternId } from "@/content/anti-patterns";
 import { tourSample } from "@/content/samples";
-import { addEvent, fixedAutomatically, hashCode, MAX_EVENTS, snapshotOf, startSession, type ActivitySession } from "@/lib/activity";
-import { analyze, fixAll } from "@/lib/detector/analyze";
+import { addEvent, hashCode, MAX_EVENTS, snapshotOf, startSession } from "@/lib/activity";
+import { analyze } from "@/lib/detector/analyze";
 import { gradeFor, percent, qualityScore, summarize } from "@/lib/detector/quality";
 import { buildQualityReport, buildReport } from "@/lib/detector/report";
 import { defaultSettings } from "@/lib/detector/settings";
 import type { AnalysisResult } from "@/lib/detector/types";
-import { canFix } from "@/lib/edition";
 import { ok } from "./helpers";
 
 describe("quality score", () => {
@@ -75,7 +74,7 @@ describe("activity history", () => {
     assert.equal(snapshotOf(null).findings, null);
   });
 
-  it("merges edits close together, but not fixes", () => {
+  it("merges edits close together, but not other changes", () => {
     let session = startSession(input(0), "paste", "Pasted code");
     session = addEvent(session, { kind: "edit", label: "Edited the code" }, input(10_000));
     session = addEvent(session, { kind: "edit", label: "Edited the code" }, input(30_000));
@@ -83,47 +82,24 @@ describe("activity history", () => {
     assert.equal(session.events[1].since, 10_000);
     session = addEvent(session, { kind: "edit", label: "Edited the code" }, input(120_000));
     assert.equal(session.events.length, 3);
-    session = addEvent(session, { kind: "fix", label: "Fixed: JSON Injection" }, input(121_000));
-    session = addEvent(session, { kind: "fix", label: "Fixed: JSON Injection" }, input(122_000));
+    session = addEvent(session, { kind: "restore", label: "Undid the change" }, input(121_000));
+    session = addEvent(session, { kind: "restore", label: "Undid the change" }, input(122_000));
     assert.equal(session.events.length, 5);
-  });
-
-  it("counts what the automatic fixes removed, minus undos", () => {
-    const at = (findings: number, kind: ActivitySession["events"][number]["kind"]) => ({ at: 0, kind, label: kind, findings, score: 100 - findings, lines: 10 });
-    const session: ActivitySession = {
-      version: 1,
-      fileName: "a.jsx",
-      source: "paste",
-      sharedAt: 0,
-      original: "",
-      codeHash: "",
-      events: [at(10, "shared"), { ...at(4, "fix-all"), fixed: 6 }, at(6, "undo"), { ...at(5, "fix"), fixed: 1 }],
-    };
-    assert.equal(fixedAutomatically(session), 5);
-  });
-
-  it("works out how many findings Fix all removed", () => {
-    const fixed = fixAll(code, { fileName: tourSample.fileName }).code;
-    let session = startSession(input(0), "paste", "Pasted code");
-    session = addEvent(session, { kind: "fix-all", label: "Fix all" }, input(1000, fixed, analyze(fixed, { fileName: tourSample.fileName })));
-    assert.equal(session.events[1].findings, 0);
-    assert.equal(session.events[1].fixed, session.events[0].findings);
   });
 
   it("keeps the shared event when the history gets long", () => {
     let session = startSession(input(0), "paste", "Pasted code");
     for (let index = 1; index <= MAX_EVENTS + 20; index++) {
-      session = addEvent(session, { kind: "fix", label: `Fix ${index}` }, input(index * 1000));
+      session = addEvent(session, { kind: "restore", label: `Change ${index}` }, input(index * 1000));
     }
     assert.equal(session.events.length, MAX_EVENTS);
     assert.equal(session.events[0].kind, "shared");
-    assert.equal(session.events.at(-1)!.label, `Fix ${MAX_EVENTS + 20}`);
+    assert.equal(session.events.at(-1)!.label, `Change ${MAX_EVENTS + 20}`);
   });
 });
 
-/** Run once per version: `pnpm test` also starts this file with NEXT_PUBLIC_EDITION=detect. */
-describe(`reports in the ${canFix ? "refactoring" : "detection"} version`, () => {
-  const result = ok(analyze(tourSample.code, { fileName: tourSample.fileName, fixes: canFix }));
+describe("reports", () => {
+  const result = ok(analyze(tourSample.code, { fileName: tourSample.fileName }));
   const session = startSession({ code: tourSample.code, fileName: tourSample.fileName, result, now: 0 }, "paste", "Pasted code");
   const summary = summarize(result, defaultSettings);
   const quality = buildQualityReport({
@@ -132,7 +108,6 @@ describe(`reports in the ${canFix ? "refactoring" : "detection"} version`, () =>
     now: summary,
     shared: summary,
     session,
-    fixedAutomatically: 0,
     formatTime: () => "28 Dec 2026, 5:31 AM",
   });
 
@@ -152,7 +127,7 @@ describe(`reports in the ${canFix ? "refactoring" : "detection"} version`, () =>
     assert.ok(widths.every((width) => width >= 4));
   });
 
-  it("mentions fixes only when this version can fix", () => {
-    for (const text of [quality, buildReport(tourSample.fileName, result)]) assert.equal(/fix/i.test(text), canFix, text);
+  it("only detects: the reports never mention a fix", () => {
+    for (const text of [quality, buildReport(tourSample.fileName, result)]) assert.doesNotMatch(text, /fix/i);
   });
 });

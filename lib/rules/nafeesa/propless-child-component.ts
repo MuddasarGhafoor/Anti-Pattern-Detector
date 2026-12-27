@@ -34,7 +34,7 @@ export const proplessChildComponent: Rule<MemoTarget> = {
       if (!canRenderAgain(parent) || !canMemoize(child)) continue;
       seen.add(child.path.node);
       hits.push({
-        message: `\`${child.name}\` takes no props, but it renders again every time \`${parent.name}\` does. \`memo\` skips those renders.`,
+        message: `\`${child.name}\` takes no props, but it renders again every time \`${parent.name}\` does.`,
         from: child.nameNode.start!,
         to: child.nameNode.end!,
         target: { child },

@@ -1,12 +1,10 @@
 import type { Binding, NodePath } from "@babel/traverse";
 import * as t from "@babel/types";
 import { memberChain, unwrap, usesArgumentsOrNewTarget, usesThis, valueKind } from "@/lib/detector/ast";
-import { outerRange } from "@/lib/detector/edits";
 import { containsReturn } from "@/lib/detector/promises";
 import type { FunctionComponent } from "@/lib/detector/state";
-import type { TextEdit } from "@/lib/detector/types";
 
-// ───────────── Wrapping a component in memo() ─────────────
+// ───────────── Components and memo() ─────────────
 
 /** The variable that holds a component (looked up outside it: `memo(function Card() {})` also names itself inside). */
 export const componentBinding = (component: FunctionComponent): Binding | undefined => component.path.parentPath?.scope.getBinding(component.name);
@@ -38,24 +36,6 @@ export function canMemoize(component: FunctionComponent): boolean {
     if (reference.isExportDeclaration() || reference.parentPath?.isExportSpecifier()) return true;
     return reference.node.start! > node.start! || reference.getFunctionParent() !== null;
   });
-}
-
-/** Edits that wrap a component in memo(). `memo` is how the file calls it. */
-export function memoEdits(code: string, component: FunctionComponent, memo: string): TextEdit[] {
-  const { path, name } = component;
-  const node = path.node;
-  if (!path.isFunctionDeclaration()) {
-    const range = outerRange(code, node);
-    return [
-      { from: range.from, to: range.from, insert: `${memo}(`, shared: true },
-      { from: range.to, to: range.to, insert: ")", shared: true },
-    ];
-  }
-  const isDefault = path.parentPath.isExportDefaultDeclaration();
-  return [
-    { from: isDefault ? path.parentPath.node.start! : node.start!, to: node.start!, insert: `const ${name} = ${memo}(`, shared: true },
-    { from: node.end!, to: node.end!, insert: isDefault ? `);\n\nexport default ${name};` : ");", shared: true },
-  ];
 }
 
 // ───────────── Where components are rendered ─────────────
@@ -115,7 +95,7 @@ export function hasNewValues(usage: Usage): boolean {
   });
 }
 
-// ───────────── Wrapping a function in useCallback() ─────────────
+// ───────────── Functions and useCallback() ─────────────
 
 /** What a callback needs from its component, and the local functions that need wrapping first. */
 export type CallbackPlan = {
@@ -213,25 +193,4 @@ export function planCallback(binding: Binding, component: FunctionComponent, pla
   }
   plan.wrap.push({ binding, fn, deps: needs.deps });
   return plan;
-}
-
-/** Edits that wrap each planned function in useCallback(). */
-export function callbackEdits(code: string, plan: CallbackPlan, useCallback: string): TextEdit[] {
-  return plan.wrap.flatMap(({ binding, fn, deps }) => {
-    const { node } = fn;
-    const end = `, [${deps.join(", ")}])`;
-    if (!fn.isFunctionDeclaration()) {
-      const range = outerRange(code, node);
-      return [
-        { from: range.from, to: range.from, insert: `${useCallback}(`, shared: true as const },
-        { from: range.to, to: range.to, insert: end, shared: true as const },
-      ];
-    }
-    const params = code.indexOf("(", fn.node.id!.end!);
-    return [
-      { from: node.start!, to: params, insert: `const ${binding.identifier.name} = ${useCallback}(${node.async ? "async " : ""}`, shared: true as const },
-      { from: node.body.start!, to: node.body.start!, insert: "=> ", shared: true as const },
-      { from: node.end!, to: node.end!, insert: `${end};`, shared: true as const },
-    ];
-  });
 }

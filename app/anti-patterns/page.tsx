@@ -9,13 +9,12 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { antiPatterns } from "@/content/anti-patterns";
 import { team } from "@/content/team";
-import { canFix } from "@/lib/edition";
 import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   path: "/anti-patterns",
   title: "Anti-patterns",
-  description: "The 20 anti-patterns in JavaScript and React code that the detector finds, with examples, explanations and solutions.",
+  description: "The 20 anti-patterns in JavaScript and React code that the detector finds, with examples and explanations.",
 });
 
 export default function AntiPatternsPage() {
@@ -27,8 +26,8 @@ export default function AntiPatternsPage() {
           <p className="font-mono text-xs text-muted-foreground">Catalog</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">The 20 anti-patterns</h1>
           <p className="mt-4 max-w-2xl text-pretty text-muted-foreground">
-            Five per group member, all from research papers. Each page shows the anti-pattern in code, why it hurts, how the
-            detector finds it and how the paper solves it.{canFix && " Every one of them can be fixed automatically."}
+            Five per group member, all from research papers. Each page shows the anti-pattern in code, why it hurts and
+            how the detector finds it.
           </p>
           <nav aria-label="Members" className="mt-8 flex flex-wrap gap-2">
             {team.map((member) => (

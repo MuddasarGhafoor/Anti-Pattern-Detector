@@ -131,7 +131,7 @@ export const customPromisification: Rule<ManualPromisify> = {
         if (exits !== found.uses.resolve + found.uses.reject) return;
 
         hits.push({
-          message: `This wraps \`${chain.join(".")}\` in a promise by hand. \`util.promisify\` does that for every function with an error-first callback.`,
+          message: `This wraps \`${chain.join(".")}\` in a promise by hand: extra lines that have to be repeated, and got right, for every callback function.`,
           from: path.node.start!,
           to: found.executor.node.params.at(-1)!.end!,
           target: { ...found, call, callee: call.callee, object: t.isMemberExpression(call.callee) ? (call.callee.object as t.Expression) : null, args, ...read, moved, spot },

@@ -38,7 +38,7 @@ export const stateNotAffectingUi: Rule<HiddenState> = {
         if (!readsComeFirst(state, reads, writes.map(({ call }) => call))) continue;
 
         hits.push({
-          message: `\`${name}\` is never used to draw anything, so changing it renders the component again for nothing. A ref keeps the value without a render.`,
+          message: `\`${name}\` is never used to draw anything, so changing it renders the component again for nothing.`,
           from: state.declarator.node.id.start!,
           to: state.declarator.node.id.end!,
           target: { state, reads, writes },

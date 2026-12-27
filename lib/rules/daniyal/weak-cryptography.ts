@@ -37,7 +37,7 @@ export const weakCryptography: Rule<WeakCrypto> = {
   detect({ ast, code, isReact }) {
     const hits: RuleHit<WeakCrypto>[] = [];
     const report = (message: string, node: t.Node, target: WeakCrypto) => hits.push({ message, from: node.start!, to: node.end!, target });
-    const hashMessage = (name: string) => `${name} is broken: two different inputs can be made to give the same result. SHA-256 is safe.`;
+    const hashMessage = (name: string) => `${name} is broken: two different inputs can be made to give the same result.`;
 
     /** Reports a hash name given as a string, also when it comes from a constant. */
     function checkHash(argument: t.Node | undefined, path: NodePath, safe: (name: string) => string) {
@@ -72,7 +72,7 @@ export const weakCryptography: Rule<WeakCrypto> = {
         if (cryptoJsHashes[property.name]) {
           report(hashMessage(property.name), path.node, { what: "hash", replace: [{ node: property, text: cryptoJsHashes[property.name] }] });
         } else if (cryptoJsCiphers.has(property.name)) {
-          report(`${property.name} can be broken with today's computers. AES is safe.`, path.node, { what: "cipher", replace: [{ node: property, text: "AES" }] });
+          report(`${property.name} can be broken with today's computers.`, path.node, { what: "cipher", replace: [{ node: property, text: "AES" }] });
         }
       },
       CallExpression(path) {
@@ -99,7 +99,7 @@ export const weakCryptography: Rule<WeakCrypto> = {
         const cipher = /^create(C|Dec)ipher(iv)?$/i.test(name) && algorithm ? resolveConst(path, algorithm) : null;
         const cipherName = staticString(cipher);
         if (cipher && cipherName && weakCipher.test(cipherName)) {
-          const message = `${cipherName.toUpperCase()} can be broken with today's computers. AES-128 in CBC mode is safe.`;
+          const message = `${cipherName.toUpperCase()} can be broken with today's computers.`;
           const replace = [{ node: cipher, text: "aes-128-cbc" }];
           if (!/iv$/i.test(name)) report(message, algorithm, { what: "cipher", replace });
           // Without an IV (ECB, RC4) the encrypted data would need another format: not something to change blindly.
@@ -113,7 +113,7 @@ export const weakCryptography: Rule<WeakCrypto> = {
       ObjectProperty(path) {
         const { key, value } = path.node;
         if (keyName(key) === "modulusLength" && t.isNumericLiteral(value) && value.value < 2048) {
-          report(`An RSA key of ${value.value} bits can be broken. Use at least 2048.`, path.node, { what: "key", replace: [{ node: value, text: "2048" }] });
+          report(`An RSA key of ${value.value} bits is too short: it can be broken.`, path.node, { what: "key", replace: [{ node: value, text: "2048" }] });
         }
       },
     });

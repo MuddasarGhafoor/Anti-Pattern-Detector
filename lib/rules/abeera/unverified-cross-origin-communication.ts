@@ -64,7 +64,7 @@ export const unverifiedCrossOriginCommunication: Rule<CrossOriginMessage> = {
       if (!t.isIdentifier(event) && !(t.isObjectPattern(event) && !event.properties.some((item) => t.isRestElement(item)))) return;
       if (mentionsOrigin(handler)) return;
       hits.push({
-        message: "This listener accepts messages from every site. Check `event.origin` before using the message.",
+        message: "This listener accepts messages from every site, because it never checks who sent them.",
         from,
         to,
         target: { kind: "receive", handler },
@@ -85,7 +85,7 @@ export const unverifiedCrossOriginCommunication: Rule<CrossOriginMessage> = {
           if (!option || !t.isExpression(option) || staticString(option) !== "*") return;
           const origin = originOf(callee.object, path);
           hits.push({
-            message: '`postMessage(…, "*")` sends the message to whatever site is open in that window. Name the site it\'s for.',
+            message: '`postMessage(…, "*")` sends the message to whatever site is open in that window.',
             from: option.start!,
             to: option.end!,
             target: { kind: "send", wildcard: option, origin: origin ?? "window.location.origin", isKnown: origin !== null },

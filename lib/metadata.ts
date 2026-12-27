@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { site } from "@/content/site";
-import { canFix } from "@/lib/edition";
 
-/** The link-preview card: a picture in public/, one for each version of the site. */
-export const previewImage = { url: canFix ? "/preview-refactor.png" : "/preview-detect.png", width: 1200, height: 630, alt: site.previewAlt };
+/** The link-preview card, a picture in public/. */
+export const previewImage = { url: "/preview.png", width: 1200, height: 630, alt: site.previewAlt };
 
 /**
  * Metadata for one page. Next.js replaces (doesn't merge) the layout's openGraph and twitter

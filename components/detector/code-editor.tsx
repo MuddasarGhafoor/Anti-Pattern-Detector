@@ -108,7 +108,7 @@ export function CodeEditor({ value, onChange, diagnostics, typescript, onPasteAl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Outside changes (fixes, examples, uploads) become one undoable edit.
+  // Outside changes (examples, uploads) become one undoable edit.
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;

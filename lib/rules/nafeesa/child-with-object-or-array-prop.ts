@@ -59,7 +59,7 @@ export const childWithObjectOrArrayProp: Rule<MemoTarget> = {
         if (!state) continue;
         seen.add(child.path.node);
         hits.push({
-          message: `\`${child.name}\` gets only a part of \`${state.value.identifier.name}\`, but renders again when any other part changes. \`memo\` compares the props first.`,
+          message: `\`${child.name}\` gets only a part of \`${state.value.identifier.name}\`, but renders again when any other part changes.`,
           from: attribute.node.start!,
           to: attribute.node.end!,
           target: { child },

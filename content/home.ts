@@ -1,4 +1,3 @@
-import { canFix } from "@/lib/edition";
 
 /** Text and code for the home page. */
 
@@ -32,8 +31,8 @@ async function findProducts(query) {
 `,
 };
 
-/** Shown with its findings, and in the refactoring version also after "Fix all". */
-export const refactorSnippet = {
+/** Shown with its findings. */
+export const exampleSnippet = {
   fileName: "orders.js",
   code: `import { createHash } from "node:crypto";
 
@@ -70,15 +69,10 @@ export const steps = [
     title: "Read the findings",
     text: "Each finding is underlined in the editor, grouped by anti-pattern and member, and linked to a page that explains it.",
   },
-  canFix
-    ? {
-        title: "Refactor and compare",
-        text: "Fix one finding or all of them at once, compare the code before and after, and open the quality report.",
-      }
-    : {
-        title: "Open the report",
-        text: "See a score, the findings by severity and member, and download everything as a report.",
-      },
+  {
+    title: "Open the report",
+    text: "See a score, the findings by severity and member, and download everything as a report.",
+  },
 ];
 
 export const internals = [
@@ -88,31 +82,22 @@ export const internals = [
   },
   {
     title: "From research papers",
-    text: "All 20 anti-patterns come from three papers that describe the problem and how to solve it. Every page names its paper.",
+    text: "All 20 anti-patterns come from three papers. Every page names its paper and what the paper calls the anti-pattern.",
   },
   {
     title: "Your code stays with you",
     text: "Everything runs in the browser. Nothing is uploaded, and the last code you checked is kept only in this browser.",
   },
-  canFix
-    ? {
-        title: "Everything it finds, it fixes",
-        text: "A rule only reports code that the paper's solution fits, so every finding has an automatic fix. After each round of Fix all, the code is parsed and checked again.",
-      }
-    : {
-        title: "Few false alarms",
-        text: "A rule only reports code that the paper's solution fits. A loop whose rounds depend on each other, for example, is left alone.",
-      },
+  {
+    title: "Few false alarms",
+    text: "Code that has a good reason to look that way isn't reported. A loop whose rounds depend on each other, for example, is left alone.",
+  },
   {
     title: "One file per anti-pattern",
-    text: canFix
-      ? "The 20 rules live in lib/rules and the 20 refactorings in lib/fixes, in one folder per member."
-      : "The 20 rules live in lib/rules, in one folder per member.",
+    text: "The 20 rules live in lib/rules, in one folder per member.",
   },
   {
     title: "Tested",
-    text: canFix
-      ? "Automated tests check every example, common false alarms and the exact output of each fix."
-      : "Automated tests check every example, the example files and common false alarms.",
+    text: "Automated tests check every example, about 150 small pieces of code and common false alarms.",
   },
 ];

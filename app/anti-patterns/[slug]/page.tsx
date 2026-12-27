@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { CodeBlock } from "@/components/code/code-block";
 import { Container } from "@/components/container";
 import { GitHubMark } from "@/components/github-mark";
@@ -15,9 +15,8 @@ import { antiPatternById, antiPatternIds, antiPatterns, type AntiPatternId } fro
 import { paperById } from "@/content/papers";
 import { repoLink } from "@/content/site";
 import { memberById } from "@/content/team";
-import { analyze, fixAll } from "@/lib/detector/analyze";
+import { analyze } from "@/lib/detector/analyze";
 import { defaultSettings } from "@/lib/detector/settings";
-import { canFix } from "@/lib/edition";
 import { pageMetadata } from "@/lib/metadata";
 import { marksFromFindings } from "@/lib/marks";
 import { cn } from "@/lib/utils";
@@ -71,11 +70,10 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
   const member = memberById[pattern.owner];
   const paper = paperById[pattern.paper];
   const fileName = `${pattern.id}.${pattern.category === "React" ? "jsx" : "js"}`;
-  // Only this anti-pattern: its findings in the example, and only its fixes.
+  // Only this anti-pattern: its findings in the example.
   const onlyThis = { ...defaultSettings, disabled: antiPatternIds.filter((id) => id !== pattern.id) };
-  const result = analyze(pattern.bad, { settings: onlyThis, fileName });
+  const result = analyze(pattern.example, { settings: onlyThis, fileName });
   const findings = result.ok ? result.findings : [];
-  const fixed = canFix ? fixAll(pattern.bad, { settings: onlyThis, fileName }) : null;
 
   const index = antiPatternIds.indexOf(pattern.id);
   const previous = index > 0 ? antiPatternById[antiPatternIds[index - 1]] : null;
@@ -105,28 +103,16 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
                 <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                   <SeverityLabel severity={pattern.severity} />
                   <span className="text-xs text-muted-foreground">{pattern.category}</span>
-                  {canFix && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <WandSparkles className="size-3.5" />
-                      Automatic fix
-                    </span>
-                  )}
                 </div>
               </header>
 
               <Block title="In code">
                 <div className="grid gap-4">
                   <CodeBlock
-                    code={pattern.bad}
+                    code={pattern.example}
                     marks={marksFromFindings(findings)}
                     tone="removed"
                     title={`With the anti-pattern · ${findings.length} ${findings.length === 1 ? "finding" : "findings"}`}
-                    className="min-w-0"
-                  />
-                  <CodeBlock
-                    code={fixed?.code ?? pattern.good}
-                    tone="added"
-                    title={fixed ? `After the automatic fix · ${fixed.applied} ${fixed.applied === 1 ? "change" : "changes"}` : "Without it"}
                     className="min-w-0"
                   />
                 </div>
@@ -145,21 +131,6 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
                 <SourceLink path={`lib/rules/${pattern.owner}/${pattern.id}.ts`} />
               </Block>
 
-              <Block title="The solution in the paper">
-                <p className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">
-                  <InlineCode text={pattern.fix} />
-                </p>
-              </Block>
-
-              {canFix && (
-                <Block title="What the automatic fix does">
-                  <p className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">
-                    <InlineCode text={pattern.autoFix} />
-                  </p>
-                  <SourceLink path={`lib/fixes/${pattern.owner}/${pattern.id}.ts`} />
-                </Block>
-              )}
-
               <p className="border-t pt-6 text-xs text-pretty text-muted-foreground">
                 Source: {paper.authors},{" "}
                 <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-2">
@@ -172,7 +143,7 @@ export default async function AntiPatternPage({ params }: PageProps<"/anti-patte
             <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
               <div className="rounded-xl border bg-card p-5">
                 <p className="text-sm font-semibold">Try it</p>
-                <p className="mt-1 text-sm text-muted-foreground">{canFix ? "Open this example in the detector and fix it there." : "Open this example in the detector."}</p>
+                <p className="mt-1 text-sm text-muted-foreground">Open this example in the detector.</p>
                 <Link href={`/detector?example=${pattern.id}`} className={cn(buttonVariants(), "mt-4 w-full")}>
                   Open in the detector
                   <ArrowRight data-icon="inline-end" />

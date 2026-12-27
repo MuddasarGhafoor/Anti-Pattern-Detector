@@ -262,7 +262,7 @@
   color: var(--destructive);
 }
 
-/* ───────── CodeMirror (detector editor and compare view) ───────── */
+/* ───────── CodeMirror (detector editor) ───────── */
 .cm-editor {
   height: 100%;
   font-size: 13px;
@@ -397,31 +397,4 @@
   padding: 0 0.25rem;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.9em;
-}
-
-/* Compare view */
-.cm-mergeView {
-  height: 100%;
-  overflow: auto;
-}
-.cm-mergeView .cm-editor {
-  height: auto;
-}
-.cm-merge-a .cm-changedLine,
-.cm-deletedChunk {
-  background: color-mix(in oklch, var(--high) 9%, transparent) !important;
-}
-.cm-merge-b .cm-changedLine,
-.cm-insertedLine {
-  background: color-mix(in oklch, oklch(0.65 0.15 150) 12%, transparent) !important;
-}
-.cm-merge-a .cm-changedText,
-.cm-deletedChunk .cm-deletedText {
-  background: color-mix(in oklch, var(--high) 22%, transparent) !important;
-}
-.cm-merge-b .cm-changedText {
-  background: color-mix(in oklch, oklch(0.65 0.15 150) 28%, transparent) !important;
-}
-.cm-merge-spacer {
-  background: var(--muted) !important;
 }

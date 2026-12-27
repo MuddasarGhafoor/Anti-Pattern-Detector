@@ -36,7 +36,7 @@ export const reactionReturnsPromise: Rule<WrappedResult> = {
       hits.push({
         message: isResolve
           ? "A `.then()` or `.catch()` callback already turns its result into a promise, so `Promise.resolve()` adds a second one."
-          : "Inside a `.then()` or `.catch()` callback, `throw` does the same as `Promise.reject()` without another promise.",
+          : "A `.then()` or `.catch()` callback already gives a promise, so `Promise.reject()` creates one more just to pass on the error.",
         from: found.call.start!,
         to: found.call.end!,
         target: { method: isResolve ? "resolve" : "reject", argument: (argument as t.Expression | undefined) ?? null, node: isResolve && argument ? found.call : holder, place },

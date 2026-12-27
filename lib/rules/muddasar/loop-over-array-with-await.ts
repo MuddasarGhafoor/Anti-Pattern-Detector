@@ -213,7 +213,7 @@ export const loopOverArrayWithAwait: Rule<AwaitingLoop> = {
       if (!read) return;
 
       hits.push({
-        message: "Each round of this loop waits for the one before it. The rounds don't depend on each other, so they can run together with `Promise.all`.",
+        message: "Each round of this loop waits for the one before it, although the rounds don't depend on each other.",
         from: path.node.start!,
         to: body.node.start!,
         target: { path, list, counter, ...read },

@@ -16,7 +16,7 @@ export const asyncFunctionAwaitedReturn: Rule<AwaitedReturn> = {
     const hits: RuleHit<AwaitedReturn>[] = [];
     const report = (expression: t.AwaitExpression, from: number) =>
       hits.push({
-        message: "`return await` waits for the promise twice. Return the promise itself: the caller waits for it anyway.",
+        message: "`return await` takes the value out of the promise, only to wrap it in a promise again.",
         from,
         to: expression.end!,
         target: { expression },

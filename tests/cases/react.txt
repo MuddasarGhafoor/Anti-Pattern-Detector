@@ -28,31 +28,6 @@ export default function Login({ onLogin }) {
   );
 }
 --- controlled-component controlled-component controlled-component
-import React, { useState, useRef } from "react";
-export default function Login({ onLogin }) {
-  const emailRef = useRef(null);
-  const passwordRef = useRef(null);
-  const rememberRef = useRef(null);
-  const [error, setError] = useState("");
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!emailRef.current.value || !passwordRef.current.value) {
-      setError("Fill in both");
-      return;
-    }
-    await onLogin({ email: emailRef.current.value, password: passwordRef.current.value, remember: rememberRef.current.checked });
-    if (passwordRef.current) passwordRef.current.value = "";
-  };
-  return (
-    <form onSubmit={handleSubmit}>
-      <input ref={emailRef} />
-      <input type="password" ref={passwordRef} onChange={() => { setError(""); }} />
-      <input type="checkbox" ref={rememberRef} />
-      {error && <p>{error}</p>}
-      <button>Go</button>
-    </form>
-  );
-}
 
 === shown elsewhere
 function A() { const [q, setQ] = useState(""); return <div><input value={q} onChange={(e) => setQ(e.target.value)} /><p>{q}</p><button onClick={() => go(q)} /></div>; }
@@ -80,22 +55,6 @@ function A({ note }) {
   );
 }
 --- controlled-component controlled-component
-import { useRef } from "react";
-function A({ note }) {
-  const textRef = useRef(null);
-  const sizeRef = useRef(null);
-  const save = () => { api.save(textRef.current.value, sizeRef.current.value); };
-  return (
-    <div>
-      <textarea ref={textRef} defaultValue={note.text ?? ""} rows={3} />
-      <select ref={sizeRef} defaultValue="medium">
-        <option value="small">S</option>
-        <option value="medium">M</option>
-      </select>
-      <button onClick={save}>Save</button>
-    </div>
-  );
-}
 
 === ts
 import { useState, type FormEvent } from "react";
@@ -109,16 +68,6 @@ export function A({ onAdd }: { onAdd: (t: string) => void }) {
   return <form onSubmit={submit}><input value={title} onChange={(event) => setTitle(event.target.value)} /></form>;
 }
 --- controlled-component
-import { type FormEvent, useRef } from "react";
-export function A({ onAdd }: { onAdd: (t: string) => void }) {
-  const titleRef = useRef<HTMLInputElement>(null);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    onAdd(titleRef.current!.value.trim());
-    titleRef.current!.value = "";
-  }
-  return <form onSubmit={submit}><input ref={titleRef} /></form>;
-}
 
 === conditional field
 function A() { const [open, setOpen] = useState(false); const [q, setQ] = useState(""); return <div>{open && <input value={q} onChange={(e) => setQ(e.target.value)} />}<button onClick={() => go(q)} /></div>; }
@@ -145,25 +94,15 @@ function Timer({ onTick }) {
   return <div><button onClick={start}>Start</button><button onClick={stop}>Stop</button></div>;
 }
 --- state-not-affecting-ui
-import { useEffect, useRef } from "react";
-function Timer({ onTick }) {
-  const timerIdRef = useRef(null);
-  const start = () => { timerIdRef.current = setInterval(onTick, 1000); };
-  const stop = () => { clearInterval(timerIdRef.current); };
-  return <div><button onClick={start}>Start</button><button onClick={stop}>Stop</button></div>;
-}
 
 === hidden: updater
 function A() { const [n, setN] = React.useState(0); return <button onClick={() => { track(n); setN((v) => v + 1); }} />; }
 --- state-not-affecting-ui
-function A() { const nRef = React.useRef(0); return <button onClick={() => { track(nRef.current); nRef.current = nRef.current + 1; }} />; }
 
 === hidden: shorthand ts
 import { useState } from "react";
 function A() { const [startX, setStartX] = useState<number | null>(null); return <div onTouchStart={(e) => setStartX(e.touches[0].clientX)} onTouchEnd={() => { log({ startX }); }} />; }
 --- state-not-affecting-ui
-import { useRef } from "react";
-function A() { const startXRef = useRef<number | null>(null); return <div onTouchStart={(e) => { startXRef.current = e.touches[0].clientX; }} onTouchEnd={() => { log({ startX: startXRef.current }); }} />; }
 
 === hidden: used in render helper
 function A() { const [n, setN] = useState(0); const label = () => "n" + n; return <button onClick={() => setN(n + 1)}>{label()}</button>; }
@@ -185,12 +124,6 @@ export default function App({ user }) {
   return <div><Logo /><Footer key="f" /><Logo /><p>{user.name}</p></div>;
 }
 --- propless-child-component propless-child-component
-import React, { memo } from "react";
-const Logo = memo(() => <img src="/logo.png" />);
-export const Footer = memo(function Footer() { return <footer>hi</footer>; });
-export default function App({ user }) {
-  return <div><Logo /><Footer key="f" /><Logo /><p>{user.name}</p></div>;
-}
 
 === propless: static parent
 function Logo() { return <b>x</b>; }
@@ -207,11 +140,6 @@ import { useState } from "react";
 export default function Logo() { return <b>x</b>; }
 export function App() { const [a, b] = useState(1); return <div onClick={() => b(a + 1)}><Logo />{a}</div>; }
 --- propless-child-component
-import { useState, memo } from "react";
-const Logo = memo(function Logo() { return <b>x</b>; });
-
-export default Logo;
-export function App() { const [a, b] = useState(1); return <div onClick={() => b(a + 1)}><Logo />{a}</div>; }
 
 === propless: used at top level before
 import { createRoot } from "react-dom/client";
@@ -219,11 +147,6 @@ createRoot(el).render(<App x={1} />);
 function App({ x }) { return <div><Logo />{x}</div>; }
 function Logo() { return <b>x</b>; }
 --- propless-child-component
-import { memo } from "react";
-import { createRoot } from "react-dom/client";
-createRoot(el).render(<App x={1} />);
-function App({ x }) { return <div><Logo />{x}</div>; }
-const Logo = memo(function Logo() { return <b>x</b>; });
 
 === used at top level before 2
 const icon = <Logo />;
@@ -239,12 +162,6 @@ export function Profile({ initial }) {
   return <div><Address value={user.address} /><input value={user.name} onChange={(e) => setUser({ ...user, name: e.target.value })} /></div>;
 }
 --- child-with-object-or-array-prop
-import { useState, memo } from "react";
-const Address = memo(({ value }) => <p>{value.city}</p>);
-export function Profile({ initial }) {
-  const [user, setUser] = useState(initial);
-  return <div><Address value={user.address} /><input value={user.name} onChange={(e) => setUser({ ...user, name: e.target.value })} /></div>;
-}
 
 === object with inline fn in map
 import { useState } from "react";
@@ -266,15 +183,6 @@ export function List({ userId }) {
   return <ul>{todos.filter((t) => !t.done).map((todo) => <Item key={todo.id} todo={todo} onToggle={toggle} />)}</ul>;
 }
 --- child-with-object-or-array-prop child-with-function-prop
-import { useState, memo, useCallback } from "react";
-const Item = memo(function Item({ todo, onToggle }) { return <li onClick={() => onToggle(todo.id)}>{todo.text}</li>; });
-export function List({ userId }) {
-  const [todos, setTodos] = useState([]);
-  const toggle = useCallback((id) => {
-    setTodos((old) => old.map((todo) => (todo.id === id ? { ...todo, done: !todo.done, by: userId } : todo)));
-  }, [userId]);
-  return <ul>{todos.filter((t) => !t.done).map((todo) => <Item key={todo.id} todo={todo} onToggle={toggle} />)}</ul>;
-}
 
 === fn: deps recursion
 import { useState } from "react";
@@ -289,17 +197,6 @@ export function P(props) {
   return <Child onSave={save} />;
 }
 --- state-not-affecting-ui child-with-function-prop
-import { useRef, memo, useCallback } from "react";
-const Child = memo(({ onSave }) => <button onClick={onSave}>x</button>);
-export function P(props) {
-  const nRef = useRef(0);
-  const format = useCallback((v) => `${v}-${props.suffix}`, [props.suffix]);
-  const save = useCallback(async () => {
-    await props.onSave(format(nRef.current));
-    nRef.current = 0;
-  }, [props.onSave, format]);
-  return <Child onSave={save} />;
-}
 
 === fn: after early return
 const Child = ({ onSave }) => <button onClick={onSave}>x</button>;
@@ -324,28 +221,12 @@ export function P({ a }) {
   );
 }
 --- child-with-function-prop
-import { useState, memo, useCallback } from "react";
-const Child = memo(function Child({ onSave, title }) { return <button onClick={onSave}>{title}</button>; });
-export function P({ a }) {
-  const [n, setN] = useState(0);
-  const handleSave = useCallback(() => setN(n + a), [n, a]);
-
-  return (
-    <div>
-      {n}
-      <Child title="x" onSave={handleSave} />
-    </div>
-  );
-}
 
 === setter passed
 import { useState } from "react";
 function Child({ onChange }) { return <button onClick={() => onChange(1)}>x</button>; }
 export function P() { const [n, setN] = useState(0); return <div>{n}<Child onChange={setN} /></div>; }
 --- child-with-function-prop
-import { useState, memo } from "react";
-const Child = memo(function Child({ onChange }) { return <button onClick={() => onChange(1)}>x</button>; });
-export function P() { const [n, setN] = useState(0); return <div>{n}<Child onChange={setN} /></div>; }
 
 === two children same fn
 import { useState } from "react";
@@ -353,10 +234,6 @@ function A({ f }) { return <button onClick={f}>a</button>; }
 function B({ f }) { return <button onClick={f}>b</button>; }
 export function P() { const [n, setN] = useState(0); const f = () => setN((v) => v + 1); return <div>{n}<A f={f} /><B f={f} /></div>; }
 --- child-with-function-prop child-with-function-prop
-import { useState, memo, useCallback } from "react";
-const A = memo(function A({ f }) { return <button onClick={f}>a</button>; });
-const B = memo(function B({ f }) { return <button onClick={f}>b</button>; });
-export function P() { const [n, setN] = useState(0); const f = useCallback(() => setN((v) => v + 1), []); return <div>{n}<A f={f} /><B f={f} /></div>; }
 
 === child with children
 import { useState } from "react";
@@ -374,9 +251,6 @@ import { memo, useState } from "react";
 const A = memo(function A({ f }) { return <button onClick={f}>a</button>; });
 export function P() { const [n, setN] = useState(0); function f() { setN(n + 1); } return <div>{n}<A f={f} /></div>; }
 --- child-with-function-prop
-import { memo, useState, useCallback } from "react";
-const A = memo(function A({ f }) { return <button onClick={f}>a</button>; });
-export function P() { const [n, setN] = useState(0); const f = useCallback(() => { setN(n + 1); }, [n]); return <div>{n}<A f={f} /></div>; }
 
 === fn: used in render before
 import { useState } from "react";
@@ -389,9 +263,6 @@ import * as React from "react";
 function A({ f }) { return <button onClick={f}>a</button>; }
 export function P() { const [n, setN] = React.useState(0); const f = () => setN(1); return <div>{n}<A f={f} /></div>; }
 --- child-with-function-prop
-import * as React from "react";
-const A = React.memo(function A({ f }) { return <button onClick={f}>a</button>; });
-export function P() { const [n, setN] = React.useState(0); const f = React.useCallback(() => setN(1), []); return <div>{n}<A f={f} /></div>; }
 
 === server component
 export default async function Page() { const x = await load(); return <div><Logo />{x}</div>; }
@@ -409,15 +280,6 @@ export function List({ userId }) {
   return <ul>{todos.map((todo) => <Item key={todo.id} todo={todo} onToggle={toggle} />)}</ul>;
 }
 --- child-with-object-or-array-prop child-with-function-prop
-import { useState, memo, useCallback } from "react";
-export const Item = memo(function Item({ todo, onToggle }) { return <li onClick={() => onToggle(todo.id)}>{todo.text}</li>; });
-export function List({ userId }) {
-  const [todos, setTodos] = useState([]);
-  const toggle = useCallback((id) => {
-    setTodos((old) => old.map((todo) => (todo.id === id ? { ...todo, done: !todo.done, by: userId } : todo)));
-  }, [userId]);
-  return <ul>{todos.map((todo) => <Item key={todo.id} todo={todo} onToggle={toggle} />)}</ul>;
-}
 
 === clear after await
 import { useState } from "react";
@@ -427,12 +289,6 @@ function F({ send }) {
   return <div><input value={text} onChange={(e) => setText(e.target.value)} /><button onClick={submit}>x</button></div>;
 }
 --- controlled-component
-import { useRef } from "react";
-function F({ send }) {
-  const textRef = useRef(null);
-  async function submit() { await send(textRef.current.value); if (textRef.current) textRef.current.value = ""; }
-  return <div><input ref={textRef} /><button onClick={submit}>x</button></div>;
-}
 
 === ts component
 import { useState } from "react";
@@ -445,22 +301,9 @@ export function Page({ users }: { users: User[] }) {
   return <div>{open}{all.map((u) => <Card key={u.id} user={u} onEdit={edit} />)}</div>;
 }
 --- child-with-object-or-array-prop child-with-function-prop
-import { useState, memo, useCallback } from "react";
-type Props = { user: User; onEdit: (id: string) => void };
-const Card = memo(function Card({ user, onEdit }: Props) { return <button onClick={() => onEdit(user.id)}>{user.name}</button>; });
-export function Page({ users }: { users: User[] }) {
-  const [all, setAll] = useState<User[]>(users);
-  const [open, setOpen] = useState<string | null>(null);
-  const edit = useCallback((id: string): void => { setOpen(id); }, []);
-  return <div>{open}{all.map((u) => <Card key={u.id} user={u} onEdit={edit} />)}</div>;
-}
 
 === directive
 "use client";
 function L() { return <b>x</b>; }
 export function P({ a }) { return <div><L />{a}</div>; }
 --- propless-child-component
-"use client";
-import { memo } from "react";
-const L = memo(function L() { return <b>x</b>; });
-export function P({ a }) { return <div><L />{a}</div>; }

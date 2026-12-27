@@ -1,11 +1,10 @@
-import { antiPatternIds, type AntiPatternId } from "@/content/anti-patterns";
 import { qualityScore } from "@/lib/detector/quality";
 import type { AnalysisResult } from "@/lib/detector/types";
 import { readJSON, storageKeys, writeJSON } from "@/lib/storage";
 
 /**
  * The history of the code in the detector, kept in this browser: when it was shared (pasted,
- * uploaded or opened), every edit, fix and undo, and the findings and score after each one.
+ * uploaded or opened), every edit, and the findings and score after each one.
  * The report page reads it.
  */
 const SESSION_KEY = storageKeys.session;
@@ -18,7 +17,7 @@ const EDIT_PAUSE_MS = 60_000;
 const EDIT_RUN_MS = 3 * 60_000;
 
 export type ShareSource = "paste" | "upload" | "example" | "typed" | "saved" | "restored";
-export type ActivityKind = "shared" | "edit" | "fix" | "fix-all" | "undo" | "restore" | "settings";
+export type ActivityKind = "shared" | "edit" | "restore" | "settings";
 
 export type Snapshot = {
   /** Findings after the event; null when the editor was empty or the code didn't parse. */
@@ -33,11 +32,8 @@ export type ActivityEvent = Snapshot & {
   /** Edits merged into one event: when the first of them happened. */
   since?: number;
   kind: ActivityKind;
-  /** "Pasted code", "Fixed: Unprotected Cookies", "Edited the code". */
+  /** "Pasted code", "Edited the code". */
   label: string;
-  ruleId?: AntiPatternId;
-  /** Fixes: how many findings went away. */
-  fixed?: number;
 };
 
 export type ActivitySession = {
@@ -45,7 +41,7 @@ export type ActivitySession = {
   fileName: string;
   source: ShareSource;
   sharedAt: number;
-  /** The code as it was shared, before any edits or fixes. */
+  /** The code as it was shared, before any edits. */
   original: string;
   /** Fingerprint of the code after the last event, to tell if the saved code still belongs to this session. */
   codeHash: string;
@@ -53,7 +49,7 @@ export type ActivitySession = {
 };
 
 /** What the detector reports about one change. */
-export type NewEvent = { kind: Exclude<ActivityKind, "shared">; label: string; ruleId?: AntiPatternId };
+export type NewEvent = { kind: Exclude<ActivityKind, "shared">; label: string };
 
 type Input = { code: string; fileName: string; result: AnalysisResult | null; now: number };
 
@@ -90,9 +86,6 @@ export function addEvent(session: ActivitySession, event: NewEvent, { code, file
   const snapshot = snapshotOf(result);
   const last = session.events.at(-1);
   const entry: ActivityEvent = { at: now, ...event, ...snapshot };
-  if ((event.kind === "fix" || event.kind === "fix-all") && last?.findings != null && snapshot.findings != null) {
-    entry.fixed = Math.max(0, last.findings - snapshot.findings);
-  }
 
   let events: ActivityEvent[];
   const merges =
@@ -110,18 +103,7 @@ export function addEvent(session: ActivitySession, event: NewEvent, { code, file
   return { ...session, fileName, codeHash: hashCode(code), events };
 }
 
-/** How many findings the automatic fixes removed, minus what undoing them brought back. */
-export function fixedAutomatically(session: ActivitySession) {
-  let total = 0;
-  session.events.forEach((event, index) => {
-    if (event.kind === "fix" || event.kind === "fix-all") total += event.fixed ?? 0;
-    const before = session.events[index - 1]?.findings;
-    if (event.kind === "undo" && before != null && event.findings != null) total -= Math.max(0, event.findings - before);
-  });
-  return Math.max(0, total);
-}
-
-const kinds = new Set<ActivityKind>(["shared", "edit", "fix", "fix-all", "undo", "restore", "settings"]);
+const kinds = new Set<ActivityKind>(["shared", "edit", "restore", "settings"]);
 const sources = new Set<ShareSource>(["paste", "upload", "example", "typed", "saved", "restored"]);
 const isCount = (value: unknown) => value === null || (typeof value === "number" && Number.isFinite(value));
 
@@ -134,8 +116,7 @@ function isEvent(value: unknown): value is ActivityEvent {
     typeof event.label === "string" &&
     isCount(event.findings) &&
     isCount(event.score) &&
-    typeof event.lines === "number" &&
-    (event.ruleId === undefined || antiPatternIds.includes(event.ruleId))
+    typeof event.lines === "number"
   );
 }
 

@@ -342,7 +342,7 @@ export const patternSamples: Sample[] = antiPatterns.map((pattern) => ({
   title: pattern.name,
   description: pattern.summary,
   fileName: `${pattern.id}.${pattern.category === "React" ? "jsx" : "js"}`,
-  code: pattern.bad,
+  code: pattern.example,
   owner: pattern.owner,
 }));
 

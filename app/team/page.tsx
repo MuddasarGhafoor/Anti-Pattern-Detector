@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { Container } from "@/components/container";
 import { GitHubMark } from "@/components/github-mark";
 import { LinkedInMark } from "@/components/linkedin-mark";
@@ -10,32 +11,16 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { antiPatterns } from "@/content/anti-patterns";
-import { repoLink, site } from "@/content/site";
+import { assignments, repoLink, site } from "@/content/site";
 import { team, type Member } from "@/content/team";
-import { canFix } from "@/lib/edition";
 import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = pageMetadata({
   path: "/team",
   title: "Team",
-  description: `The four members of the ${site.course} group behind the Anti-Pattern Detector.`,
+  description: `The four members of the ${site.course} group behind the ${site.name}.`,
 });
-
-const assignments = [
-  {
-    label: "Assignment 3",
-    title: "Detection",
-    text: "Paste code or upload a file, and the tool shows every anti-pattern in it: where it is and why it's a problem.",
-    isThis: !canFix,
-  },
-  {
-    label: "Assignment 4",
-    title: "Refactoring",
-    text: "The same detection, and an automatic fix for each of the 20 anti-patterns, one at a time or all at once, with a comparison of the code before and after.",
-    isThis: canFix,
-  },
-];
 
 const profiles = [
   { key: "github", label: "GitHub", Mark: GitHubMark },
@@ -77,7 +62,7 @@ export default function TeamPage() {
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Who built it</h1>
           <p className="mt-4 max-w-2xl text-pretty text-muted-foreground">
             A {site.course} group project at {site.university}. Each member worked on five anti-patterns from
-            research papers: the detection rules{canFix && ", the automatic fixes"} and the catalog pages.
+            research papers: the detection rules and the catalog pages.
           </p>
 
           <ul className="mt-10 grid gap-4 md:grid-cols-2">
@@ -132,18 +117,35 @@ export default function TeamPage() {
           </ul>
         </Container>
 
-        <Section eyebrow="The brief" title="Two assignments, one project">
+        <Section eyebrow="The brief" title="Two assignments, two projects" intro="Both use the same detection rules and the same 20 anti-patterns.">
           <ol className="grid gap-4 md:grid-cols-2">
-            {assignments.map((assignment) => (
-              <li key={assignment.label} className="rounded-xl border bg-card p-6">
-                <p className="text-xs text-muted-foreground">
-                  {assignment.label}
-                  {assignment.isThis && <span className="font-medium text-primary"> · this site</span>}
-                </p>
-                <h3 className="mt-2 font-semibold">{assignment.title}</h3>
-                <p className="mt-2 text-sm text-pretty text-muted-foreground">{assignment.text}</p>
-              </li>
-            ))}
+            {assignments.map((assignment) => {
+              const isThis = assignment.name === site.name;
+              return (
+                <li key={assignment.label} className="flex flex-col rounded-xl border bg-card p-6">
+                  <p className="text-xs text-muted-foreground">
+                    {assignment.label}
+                    {isThis && <span className="font-medium text-primary"> · this site</span>}
+                  </p>
+                  <h3 className="mt-2 font-semibold">{assignment.name}</h3>
+                  <p className="mt-2 flex-1 text-sm text-pretty text-muted-foreground">{assignment.text}</p>
+                  <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium">
+                    {!isThis && (
+                      <a href={assignment.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">
+                        Open the site
+                        <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                        <span className="sr-only">(opens in a new tab)</span>
+                      </a>
+                    )}
+                    <a href={assignment.repoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:underline">
+                      <GitHubMark className="size-3.5" />
+                      Source code
+                      <span className="sr-only">(on GitHub, opens in a new tab)</span>
+                    </a>
+                  </p>
+                </li>
+              );
+            })}
           </ol>
         </Section>
       </main>
