@@ -1,15 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { antiPatterns, type AntiPatternId } from "@/content/anti-patterns";
 import { team } from "@/content/team";
 import { SeverityDot } from "@/components/severity";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { defaultSettings, thresholdFields, type DetectorSettings, type ThresholdKey } from "@/lib/detector/settings";
+import { defaultSettings, type DetectorSettings } from "@/lib/detector/settings";
 
 type SettingsDialogProps = {
   open: boolean;
@@ -18,58 +16,8 @@ type SettingsDialogProps = {
   onChange: (settings: DetectorSettings) => void;
 };
 
-/** A number field that keeps what's typed until it loses focus, then clamps it to the allowed range. */
-function ThresholdInput({
-  field,
-  value,
-  onCommit,
-}: {
-  field: (typeof thresholdFields)[number];
-  value: number;
-  onCommit: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState(String(value));
-  const [shown, setShown] = useState(value);
-  const id = `threshold-${field.key}`;
-
-  // The value changed from outside (Reset to defaults): show it.
-  if (shown !== value) {
-    setShown(value);
-    setDraft(String(value));
-  }
-
-  function commit() {
-    const parsed = Number.parseInt(draft, 10);
-    const next = Number.isFinite(parsed) ? Math.min(field.max, Math.max(field.min, parsed)) : value;
-    setDraft(String(next));
-    if (next !== value) onCommit(next);
-  }
-
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{field.label}</Label>
-      <Input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={field.min}
-        max={field.max}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-        }}
-        className="font-mono"
-      />
-      <p className="text-xs text-muted-foreground">{field.hint}</p>
-    </div>
-  );
-}
-
-/** Thresholds for the size rules and an on/off switch for each of the 20 anti-patterns. */
+/** An on/off switch for each of the 20 anti-patterns. */
 export function SettingsDialog({ open, onOpenChange, settings, onChange }: SettingsDialogProps) {
-  const setThreshold = (key: ThresholdKey, value: number) => onChange({ ...settings, [key]: value });
   const setEnabled = (id: AntiPatternId, enabled: boolean) =>
     onChange({
       ...settings,
@@ -82,35 +30,12 @@ export function SettingsDialog({ open, onOpenChange, settings, onChange }: Setti
         <DialogHeader className="border-b p-4 pr-12">
           <DialogTitle>Detector settings</DialogTitle>
           <DialogDescription>
-            Limits for the size-based anti-patterns, and which anti-patterns to check. Saved in this browser.
+            Turn off the anti-patterns you don&apos;t want to check. Saved in this browser.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-8 overflow-y-auto p-4">
           <section className="space-y-4">
-            <div>
-              <h3 className="text-sm font-medium">Limits</h3>
-              <p className="text-xs text-muted-foreground">
-                Defaults follow ReactSniffer&apos;s thresholds and the Airbnb style guide. Code above a limit is flagged.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {thresholdFields.map((field) => (
-                <ThresholdInput
-                  key={field.key}
-                  field={field}
-                  value={settings[field.key]}
-                  onCommit={(value) => setThreshold(field.key, value)}
-                />
-              ))}
-            </div>
-          </section>
-
-          <section className="space-y-4">
-            <div>
-              <h3 className="text-sm font-medium">Anti-patterns to check</h3>
-              <p className="text-xs text-muted-foreground">Turn off the ones you don&apos;t want to see.</p>
-            </div>
             <div className="grid gap-6 sm:grid-cols-2">
               {team.map((member) => (
                 <div key={member.id} className="space-y-2">
@@ -143,7 +68,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onChange }: Setti
 
         <DialogFooter className="mx-0 mb-0">
           <Button variant="outline" onClick={() => onChange(defaultSettings)}>
-            Reset to defaults
+            Turn all on
           </Button>
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>

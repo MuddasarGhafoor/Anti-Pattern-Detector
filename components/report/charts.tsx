@@ -6,6 +6,7 @@ import { severityLabel, type Severity } from "@/content/anti-patterns";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { percent } from "@/lib/detector/quality";
+import { canFix } from "@/lib/edition";
 import { cn } from "@/lib/utils";
 
 /*
@@ -368,12 +369,14 @@ export function Timeline({
 
   return (
     <div className="space-y-3">
-      <Legend
-        items={[
-          { label: "Change", swatch: "bg-primary", shape: "circle" },
-          { label: "Automatic fix", swatch: "bg-primary", shape: "diamond" },
-        ]}
-      />
+      {canFix && (
+        <Legend
+          items={[
+            { label: "Change", swatch: "bg-primary", shape: "circle" },
+            { label: "Automatic fix", swatch: "bg-primary", shape: "diamond" },
+          ]}
+        />
+      )}
       <div
         ref={box}
         tabIndex={0}

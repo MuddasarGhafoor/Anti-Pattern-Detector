@@ -5,7 +5,7 @@ export type Member = {
   name: string;
   /** Roll number on the course list, like SP24-BSE-062. */
   rollNumber: string;
-  focus: "JavaScript" | "React";
+  focus: "Async" | "React" | "Security" | "Async and Security";
   initials: string;
   github?: string;
   linkedin?: string;
@@ -17,7 +17,7 @@ export const team: Member[] = [
     id: "muddasar",
     name: "Muddasar Ali Ghafoor",
     rollNumber: "SP24-BSE-062",
-    focus: "JavaScript",
+    focus: "Async",
     initials: "MA",
     github: "https://github.com/MuddasarGhafoor",
     linkedin: "https://www.linkedin.com/in/muddasar-ali-ghafoor/",
@@ -35,7 +35,7 @@ export const team: Member[] = [
     id: "abeera",
     name: "Abeera",
     rollNumber: "SP24-BSE-004",
-    focus: "React",
+    focus: "Security",
     initials: "AB",
     github: "https://github.com/abeera-devhub",
     linkedin: "https://www.linkedin.com/in/abeera-mustafa-87b50b41a/",
@@ -44,7 +44,7 @@ export const team: Member[] = [
     id: "daniyal",
     name: "Muhammad Daniyal Aslam",
     rollNumber: "SP24-BSE-143",
-    focus: "JavaScript",
+    focus: "Async and Security",
     initials: "DA",
     github: "https://github.com/danyalaslam43",
     linkedin: "https://www.linkedin.com/in/danyalaslam43/",

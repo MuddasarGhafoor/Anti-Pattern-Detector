@@ -102,4 +102,19 @@ export function source(code: string, node: Node) {
   return code.slice(node.start!, node.end!);
 }
 
+/** The text of `from..to` after edits inside that range. */
+export function sliceWithEdits(code: string, from: number, to: number, edits: TextEdit[]) {
+  return applyEdits(
+    code.slice(from, to),
+    edits.map((edit) => ({ ...edit, from: edit.from - from, to: edit.to - from })),
+  );
+}
+
+/** Start and end of an expression including the parentheses around it. */
+export function outerRange(code: string, node: Node): { from: number; to: number } {
+  if (!node.extra?.parenthesized || typeof node.extra.parenStart !== "number") return { from: node.start!, to: node.end! };
+  const close = code.indexOf(")", node.end!);
+  return { from: node.extra.parenStart, to: close === -1 ? node.end! : close + 1 };
+}
+
 export { lineStartOf, lineEndOf };

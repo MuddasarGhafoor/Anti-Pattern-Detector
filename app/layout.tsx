@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { NewPageAtTop } from "@/components/new-page-at-top";
 import { ThemeWatcher } from "@/components/theme-watcher";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { site } from "@/content/site";
 import { team } from "@/content/team";
+import { previewImage } from "@/lib/metadata";
 import { siteUrl } from "@/lib/site-url";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
@@ -33,6 +36,8 @@ export const metadata: Metadata = {
     "code smells",
     "JavaScript code smells",
     "React code smells",
+    "promises",
+    "JavaScript security",
     "static analysis",
     "refactoring",
     "software re-engineering",
@@ -45,11 +50,13 @@ export const metadata: Metadata = {
     description: site.description,
     url: "/",
     locale: "en_PK",
+    images: [previewImage],
   },
   twitter: {
     card: "summary_large_image",
     title: site.title,
     description: site.description,
+    images: [previewImage.url],
   },
 };
 
@@ -75,6 +82,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full font-sans">
         <ThemeWatcher />
+        <Suspense>
+          <NewPageAtTop />
+        </Suspense>
         {/* `isolate` keeps popups (menus, selects, tooltips) stacking above the page. */}
         <div className="isolate flex min-h-dvh flex-col">
           <TooltipProvider>{children}</TooltipProvider>

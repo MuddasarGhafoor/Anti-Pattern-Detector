@@ -10,7 +10,6 @@ import { sampleById, samples, tourSample, type Sample } from "@/content/samples"
 import { CodeEditor, type CodeEditorHandle } from "@/components/detector/code-editor";
 import { CompareView } from "@/components/detector/compare-view";
 import { ExamplesMenu } from "@/components/detector/examples-menu";
-import { GuidePanel, type GuideStatus, type OpenGuide } from "@/components/detector/guide-panel";
 import { ResultsPanel, type MemberFilter } from "@/components/detector/results-panel";
 import { SettingsDialog } from "@/components/detector/settings-dialog";
 import { useActivityLog, type Arrival, type PendingChange } from "@/components/detector/use-activity-log";
@@ -23,7 +22,7 @@ import { buildReport, plainMessage } from "@/lib/detector/report";
 import { normalizeSettings, type DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding } from "@/lib/detector/types";
 import { hashCode, type NewEvent } from "@/lib/activity";
-import { readProgress, writeProgress } from "@/lib/guide-progress";
+import { canFix } from "@/lib/edition";
 import { readJSON, storageKeys, writeJSON } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
@@ -124,7 +123,7 @@ function ToolbarButton({ label, onClick, disabled, children }: { label: string; 
   );
 }
 
-/** The detector: code editor on the left, findings and fixes on the right. */
+/** The detector: code editor on the left, findings (and their fixes, see lib/edition.ts) on the right. */
 export function DetectorWorkspace() {
   const searchParams = useSearchParams();
   const [initial] = useState(() => loadInitial(searchParams.get("example")));
@@ -142,9 +141,6 @@ export function DetectorWorkspace() {
   const [pending, setPending] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
-  /** The step-by-step guide shown in place of the findings, and the steps ticked off in it. */
-  const [guide, setGuide] = useState<OpenGuide | null>(null);
-  const [guideDone, setGuideDone] = useState<string[]>([]);
 
   const editor = useRef<CodeEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -157,9 +153,6 @@ export function DetectorWorkspace() {
   const result = analysis.result;
   const typescript = result?.ok ? result.language === "typescript" : /\.[cm]?tsx?$/i.test(fileName);
   const activity = useActivityLog(analysis, initial.arrival);
-
-  const liveGuide = guide && result?.ok ? (result.findings.find((finding) => finding.guide?.id === guide.id) ?? null) : null;
-  const guideStatus: GuideStatus = stale ? "checking" : !result ? "empty" : !result.ok ? "error" : liveGuide ? "open" : "fixed";
 
   useEffect(() => {
     codeRef.current = code;
@@ -228,7 +221,7 @@ export function DetectorWorkspace() {
   }
 
   /**
-   * Starts over with new code: no before/after, no filter, no guide. Offers Undo when it replaced the
+   * Starts over with new code: no before/after, no filter. Offers Undo when it replaced the
    * user's own code. `change` tells the activity history what happened (a new start or a restore).
    */
   function startWith(next: string, nextFileName: string, message?: string, change?: PendingChange) {
@@ -238,7 +231,6 @@ export function DetectorWorkspace() {
     setBaseline(null);
     setView("code");
     setFilter("all");
-    setGuide(null);
     const own = previous.code.trim() !== "" && !samples.some((sample) => sample.code === previous.code);
     if (message || own) {
       toast(message ?? "Code replaced", {
@@ -265,25 +257,6 @@ export function DetectorWorkspace() {
     activity.expect({ kind: "shared", source: "paste", label: "Pasted code" });
     setBaseline(null);
     setFilter("all");
-    setGuide(null);
-  }
-
-  function openGuide(finding: Finding) {
-    if (!finding.guide) return;
-    setGuide({ id: finding.guide.id, ruleId: finding.ruleId, message: finding.message, steps: finding.guide.steps });
-    setGuideDone(readProgress(finding.guide.id));
-  }
-
-  function closeGuide() {
-    setGuide(null);
-    requestAnimationFrame(() => document.getElementById("results-title")?.focus());
-  }
-
-  function toggleGuideStep(title: string) {
-    if (!guide) return;
-    const next = guideDone.includes(title) ? guideDone.filter((item) => item !== title) : [...guideDone, title];
-    setGuideDone(next);
-    writeProgress(guide.id, next);
   }
 
   async function openFile(file: File) {
@@ -344,7 +317,8 @@ export function DetectorWorkspace() {
     const before = code;
     setPending(target.key);
     try {
-      const after = await applyFix(before, target, fileName);
+      await nextPaint();
+      const after = applyFix(before, target, fileName);
       if (codeRef.current !== before) {
         toast("The code changed while the fix ran, so it wasn't applied.");
         return;
@@ -364,13 +338,13 @@ export function DetectorWorkspace() {
     setPending("all");
     try {
       await nextPaint();
-      const { code: after, applied } = await fixAll(before, { settings, fileName });
+      const { code: after, applied } = fixAll(before, { settings, fileName });
       if (codeRef.current !== before) {
         toast("The code changed while fixing, so nothing was applied.");
         return;
       }
       if (applied === 0 || after === before) {
-        toast("Nothing here can be fixed automatically.");
+        toast("There is nothing left to fix.");
         return;
       }
       // Count findings, not edits: a fix can uncover a follow-up that Fix all also handles.
@@ -390,7 +364,7 @@ export function DetectorWorkspace() {
         { kind: "fix-all", label: `Fix all: ${message.toLowerCase()}` },
         message,
         true,
-        left === 0 ? "No findings left." : `${left} left to review.`,
+        left === 0 ? "No findings left." : `${left} left.`,
       );
     } catch {
       toast.error("Fix all couldn't finish.");
@@ -488,20 +462,22 @@ export function DetectorWorkspace() {
             }}
           />
           <div className="ml-auto flex items-center gap-1">
-            <ToggleGroup
-              value={[view]}
-              onValueChange={(value) => value[0] && setView(value[0] as "code" | "compare")}
-              variant="outline"
-              size="sm"
-              spacing={0}
-              aria-label="View"
-            >
-              <ToggleGroupItem value="code">Code</ToggleGroupItem>
-              <ToggleGroupItem value="compare" className="gap-1.5">
-                Compare
-                {baseline !== null && <span aria-label="has changes" className="size-1.5 rounded-full bg-primary" />}
-              </ToggleGroupItem>
-            </ToggleGroup>
+            {canFix && (
+              <ToggleGroup
+                value={[view]}
+                onValueChange={(value) => value[0] && setView(value[0] as "code" | "compare")}
+                variant="outline"
+                size="sm"
+                spacing={0}
+                aria-label="View"
+              >
+                <ToggleGroupItem value="code">Code</ToggleGroupItem>
+                <ToggleGroupItem value="compare" className="gap-1.5">
+                  Compare
+                  {baseline !== null && <span aria-label="has changes" className="size-1.5 rounded-full bg-primary" />}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            )}
             <div className="ml-1 flex items-center">
               <ToolbarButton label="Copy code" onClick={() => void copy(code, "Code copied")} disabled={!code}>
                 <ClipboardCopy />
@@ -625,41 +601,25 @@ export function DetectorWorkspace() {
         </div>
       </div>
 
-      {guide ? (
-        <GuidePanel
-          guide={guide}
-          live={liveGuide}
-          status={guideStatus}
-          done={guideDone}
-          onToggleStep={toggleGuideStep}
-          onShowInCode={({ from, to }) => {
-            setView("code");
-            requestAnimationFrame(() => editor.current?.reveal(from, to));
-          }}
-          onBack={closeGuide}
-        />
-      ) : (
-        <ResultsPanel
-          result={result}
-          settings={settings}
-          checking={stale}
-          filter={filter}
-          onFilterChange={setFilter}
-          pending={pending}
-          onReveal={reveal}
-          onFix={(finding) => void fixOne(finding)}
-          onOpenGuide={openGuide}
-          onFixAll={() => void fixEverything()}
-          onCopyReport={() => result && void copy(buildReport(fileName, result), "Report copied as Markdown")}
-          onShowError={(error) => {
-            setView("code");
-            requestAnimationFrame(() => editor.current?.reveal(error.offset, error.offset));
-          }}
-          onLoadExample={() =>
-            startWith(tourSample.code, tourSample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(tourSample) })
-          }
-        />
-      )}
+      <ResultsPanel
+        result={result}
+        settings={settings}
+        checking={stale}
+        filter={filter}
+        onFilterChange={setFilter}
+        pending={pending}
+        onReveal={reveal}
+        onFix={(finding) => void fixOne(finding)}
+        onFixAll={() => void fixEverything()}
+        onCopyReport={() => result && void copy(buildReport(fileName, result), "Report copied as Markdown")}
+        onShowError={(error) => {
+          setView("code");
+          requestAnimationFrame(() => editor.current?.reveal(error.offset, error.offset));
+        }}
+        onLoadExample={() =>
+          startWith(tourSample.code, tourSample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(tourSample) })
+        }
+      />
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onChange={updateSettings} />
     </div>

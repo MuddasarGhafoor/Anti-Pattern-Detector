@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, ListChecks, WandSparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Container } from "@/components/container";
 import { InlineCode } from "@/components/inline-code";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -9,15 +9,14 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { antiPatterns } from "@/content/anti-patterns";
 import { team } from "@/content/team";
+import { canFix } from "@/lib/edition";
 import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   path: "/anti-patterns",
   title: "Anti-patterns",
-  description: "The 20 JavaScript and React anti-patterns the detector finds, with examples, explanations and fixes.",
+  description: "The 20 anti-patterns in JavaScript and React code that the detector finds, with examples, explanations and solutions.",
 });
-
-const fixable = antiPatterns.filter((pattern) => pattern.autoFix).length;
 
 export default function AntiPatternsPage() {
   return (
@@ -28,9 +27,8 @@ export default function AntiPatternsPage() {
           <p className="font-mono text-xs text-muted-foreground">Catalog</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">The 20 anti-patterns</h1>
           <p className="mt-4 max-w-2xl text-pretty text-muted-foreground">
-            Five per group member. Each page shows the anti-pattern in code, why it hurts, how the detector finds it and
-            how to refactor it. {fixable} of them can be fixed automatically, and the other {antiPatterns.length - fixable} come
-            with a step-by-step guide.
+            Five per group member, all from research papers. Each page shows the anti-pattern in code, why it hurts, how the
+            detector finds it and how the paper solves it.{canFix && " Every one of them can be fixed automatically."}
           </p>
           <nav aria-label="Members" className="mt-8 flex flex-wrap gap-2">
             {team.map((member) => (
@@ -78,11 +76,7 @@ export default function AntiPatternsPage() {
                         </span>
                         <span className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
                           <SeverityLabel severity={pattern.severity} />
-                          <span className="font-mono text-xs text-muted-foreground">{pattern.category}</span>
-                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            {pattern.autoFix ? <WandSparkles className="size-3.5" /> : <ListChecks className="size-3.5" />}
-                            {pattern.autoFix ? "Auto-fix" : "Guide"}
-                          </span>
+                          <span className="text-xs text-muted-foreground">{pattern.category}</span>
                         </span>
                       </Link>
                     </li>

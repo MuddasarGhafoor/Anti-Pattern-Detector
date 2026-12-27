@@ -1,1 +1,0 @@
-Anti-Pattern Detector: find and fix 20 JavaScript and React anti-patterns

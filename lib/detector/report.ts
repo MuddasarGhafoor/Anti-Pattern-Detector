@@ -4,6 +4,7 @@ import { memberById, team } from "@/content/team";
 import type { ActivitySession } from "@/lib/activity";
 import type { QualitySummary } from "@/lib/detector/quality";
 import type { AnalysisResult } from "@/lib/detector/types";
+import { canFix } from "@/lib/edition";
 
 /** Strips the backticks used for inline code in finding messages. */
 export function plainMessage(message: string) {
@@ -24,7 +25,6 @@ export function buildReport(fileName: string, result: AnalysisResult): string {
 
   const bySeverity = { high: 0, medium: 0, low: 0 };
   for (const finding of result.findings) bySeverity[antiPatternById[finding.ruleId].severity]++;
-  const fixable = result.findings.filter((finding) => finding.fix).length;
 
   const lines = [
     title,
@@ -34,7 +34,6 @@ export function buildReport(fileName: string, result: AnalysisResult): string {
     `- Language: ${result.language === "typescript" ? "TypeScript" : "JavaScript"}${result.isReact ? " (React)" : ""}`,
     `- Lines: ${result.lineCount}`,
     `- Findings: ${result.findings.length} (high ${bySeverity.high}, medium ${bySeverity.medium}, low ${bySeverity.low})`,
-    `- Automatically fixable: ${fixable}`,
   ];
 
   if (result.findings.length === 0) {
@@ -105,15 +104,14 @@ export function buildQualityReport({ fileName, result, now, shared, session, fix
     "",
     `- Language: ${result.language === "typescript" ? "TypeScript" : "JavaScript"}${result.isReact ? " (React)" : ""}, ${result.lineCount} lines`,
   ];
-  if (session) {
+  if (session) lines.push(`- Shared: ${formatTime(session.sharedAt)} (${sourceText[session.source]})`);
+  if (session && canFix) {
     const fixes = session.events.filter((event) => event.kind === "fix" || event.kind === "fix-all").length;
     lines.push(
-      `- Shared: ${formatTime(session.sharedAt)} (${sourceText[session.source]})`,
       `- Fixed automatically: ${fixedAutomatically} ${fixedAutomatically === 1 ? "finding" : "findings"} in ${fixes} ${fixes === 1 ? "fix" : "fixes"}`,
     );
   }
   lines.push(
-    `- Can be fixed automatically now: ${now.autoFixable}; with a step-by-step guide: ${now.guided}`,
     "",
     "## By member",
     "",
@@ -145,11 +143,12 @@ export function buildQualityReport({ fileName, result, now, shared, session, fix
   if (result.findings.length === 0) {
     lines.push("No anti-patterns found.");
   } else {
-    lines.push(row(["Line", "Anti-pattern", "Severity", "Finding", "How to fix"]), row(["---", "---", "---", "---", "---"]));
+    const columns = ["Line", "Anti-pattern", "Severity", "Finding", ...(canFix ? ["Automatic fix"] : [])];
+    lines.push(row(columns), row(columns.map(() => "---")));
     for (const finding of result.findings) {
       const pattern = antiPatternById[finding.ruleId];
-      const how = finding.fix ? `Auto-fix: ${plainMessage(finding.fix.label)}` : finding.guide ? `Guide (${finding.guide.steps.length} steps)` : "By hand";
-      lines.push(row([finding.line, pattern.name, severityLabel[pattern.severity], plainMessage(finding.message).replace(/\|/g, "\\|"), how]));
+      const fix = finding.fix ? [plainMessage(finding.fix.label)] : [];
+      lines.push(row([finding.line, pattern.name, severityLabel[pattern.severity], plainMessage(finding.message).replace(/\|/g, "\\|"), ...fix]));
     }
   }
   lines.push(

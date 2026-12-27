@@ -1,49 +1,49 @@
 import type { Rule } from "@/lib/detector/types";
-import { directDomManipulation } from "@/lib/rules/abeera/direct-dom-manipulation";
-import { largeComponent } from "@/lib/rules/abeera/large-component";
-import { largeFile } from "@/lib/rules/abeera/large-file";
-import { multipleBooleansForState } from "@/lib/rules/abeera/multiple-booleans-for-state";
-import { tooManyProps } from "@/lib/rules/abeera/too-many-props";
-import { looseEquality } from "@/lib/rules/daniyal/loose-equality";
-import { missingCurlyBraces } from "@/lib/rules/daniyal/missing-curly-braces";
-import { undeclaredVariable } from "@/lib/rules/daniyal/undeclared-variable";
-import { useBeforeDefine } from "@/lib/rules/daniyal/use-before-define";
-import { useOfEval } from "@/lib/rules/daniyal/use-of-eval";
-import { assignmentInCondition } from "@/lib/rules/muddasar/assignment-in-condition";
-import { extraBind } from "@/lib/rules/muddasar/extra-bind";
-import { lengthyLines } from "@/lib/rules/muddasar/lengthy-lines";
-import { thisAssign } from "@/lib/rules/muddasar/this-assign";
-import { variableReassign } from "@/lib/rules/muddasar/variable-reassign";
-import { forceUpdate } from "@/lib/rules/nafeesa/force-update";
-import { inheritanceInsteadOfComposition } from "@/lib/rules/nafeesa/inheritance-instead-of-composition";
-import { jsxOutsideRender } from "@/lib/rules/nafeesa/jsx-outside-render";
-import { propsInInitialState } from "@/lib/rules/nafeesa/props-in-initial-state";
-import { uncontrolledComponents } from "@/lib/rules/nafeesa/uncontrolled-components";
+import { asyncFunctionNoAwait } from "@/lib/rules/muddasar/async-function-no-await";
+import { asyncFunctionAwaitedReturn } from "@/lib/rules/muddasar/async-function-awaited-return";
+import { loopOverArrayWithAwait } from "@/lib/rules/muddasar/loop-over-array-with-await";
+import { promiseResolveThen } from "@/lib/rules/muddasar/promise-resolve-then";
+import { executorOneArgUsed } from "@/lib/rules/muddasar/executor-one-arg-used";
+import { controlledComponent } from "@/lib/rules/nafeesa/controlled-component";
+import { stateNotAffectingUi } from "@/lib/rules/nafeesa/state-not-affecting-ui";
+import { proplessChildComponent } from "@/lib/rules/nafeesa/propless-child-component";
+import { childWithObjectOrArrayProp } from "@/lib/rules/nafeesa/child-with-object-or-array-prop";
+import { childWithFunctionProp } from "@/lib/rules/nafeesa/child-with-function-prop";
+import { hardCodedSensitiveInformation } from "@/lib/rules/abeera/hard-coded-sensitive-information";
+import { insecureDomManipulation } from "@/lib/rules/abeera/insecure-dom-manipulation";
+import { unverifiedCrossOriginCommunication } from "@/lib/rules/abeera/unverified-cross-origin-communication";
+import { unprotectedCookies } from "@/lib/rules/abeera/unprotected-cookies";
+import { loggingSensitiveInformation } from "@/lib/rules/abeera/logging-sensitive-information";
+import { reactionReturnsPromise } from "@/lib/rules/daniyal/reaction-returns-promise";
+import { customPromisification } from "@/lib/rules/daniyal/custom-promisification";
+import { explicitPromiseConstructor } from "@/lib/rules/daniyal/explicit-promise-constructor";
+import { jsonInjection } from "@/lib/rules/daniyal/json-injection";
+import { weakCryptography } from "@/lib/rules/daniyal/weak-cryptography";
 
-/** Every rule, grouped by the team member who owns it (same order as the course list). */
+/** All rules, in the order of the course list. Each folder belongs to one member. */
 export const rules: Rule[] = [
-  // Muddasar Ali Ghafoor: JavaScript
-  variableReassign,
-  assignmentInCondition,
-  thisAssign,
-  extraBind,
-  lengthyLines,
-  // Nafeesa Mushtaq: React
-  forceUpdate,
-  propsInInitialState,
-  uncontrolledComponents,
-  jsxOutsideRender,
-  inheritanceInsteadOfComposition,
-  // Abeera: React
-  directDomManipulation,
-  tooManyProps,
-  largeComponent,
-  largeFile,
-  multipleBooleansForState,
-  // Muhammad Daniyal Aslam: JavaScript
-  useOfEval,
-  looseEquality,
-  undeclaredVariable,
-  useBeforeDefine,
-  missingCurlyBraces,
+  // Muddasar
+  asyncFunctionNoAwait,
+  asyncFunctionAwaitedReturn,
+  loopOverArrayWithAwait,
+  promiseResolveThen,
+  executorOneArgUsed,
+  // Nafeesa
+  controlledComponent,
+  stateNotAffectingUi,
+  proplessChildComponent,
+  childWithObjectOrArrayProp,
+  childWithFunctionProp,
+  // Abeera
+  hardCodedSensitiveInformation,
+  insecureDomManipulation,
+  unverifiedCrossOriginCommunication,
+  unprotectedCookies,
+  loggingSensitiveInformation,
+  // Daniyal
+  reactionReturnsPromise,
+  customPromisification,
+  explicitPromiseConstructor,
+  jsonInjection,
+  weakCryptography,
 ];

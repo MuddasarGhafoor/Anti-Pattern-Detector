@@ -12,274 +12,267 @@ export type Sample = {
   owner?: MemberId;
 };
 
-/** A short React form with a few anti-patterns from every member (the detector's first screen). */
+/** A short React form with anti-patterns from every member (the detector's first screen). */
 export const tourSample: Sample = {
   id: "tour",
   title: "A bit of everything",
   description: "A signup form with anti-patterns from all four members.",
   fileName: "signup-form.jsx",
-  code: `import React, { useRef, useState } from "react";
+  code: `import { useState } from "react";
 
-export default function SignupForm({ onSubmit }) {
-  const emailRef = useRef(null);
+const MAIL_API_KEY = "key_5f3a90c17be24d";
+
+function Terms() {
+  return <p className="terms">You can unsubscribe at any time.</p>;
+}
+
+export default function SignupForm({ user, onDone }) {
+  const [email, setEmail] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const [isSent, setIsSent] = useState(false);
-  const [isFailed, setIsFailed] = useState(false);
+
+  async function saveEmail(address) {
+    const body = '{"user": "' + user.name + '", "email": "' + address + '"}';
+    const response = await fetch("/api/signup", { method: "POST", body });
+    return await response.json();
+  }
 
   function handleSubmit(event) {
     event.preventDefault();
-    const email = emailRef.current.value;
-    if (email == "") return;
-
-    lastEmail = email;
     setIsSending(true);
-    document.getElementById("status").textContent = "Sending...";
-    onSubmit(email).then(() => setIsSent(true)).catch(() => setIsFailed(true)).finally(() => setIsSending(false));
+    console.log("Sending with", MAIL_API_KEY);
+    document.getElementById("greeting").innerHTML = "Thanks, " + user.name;
+    saveEmail(email)
+      .then((result) => Promise.resolve(result.id))
+      .then(onDone)
+      .finally(() => setIsSending(false));
   }
-
-  const renderMessage = () => {
-    if (isSent) return <p className="success">Thanks! Check your inbox.</p>;
-    if (isFailed) return <p className="error">Something went wrong. Please try again.</p>;
-    return null;
-  };
 
   return (
     <form onSubmit={handleSubmit}>
-      <label htmlFor="email">Email</label>
-      <input id="email" type="email" ref={emailRef} />
+      <h2 id="greeting">Join the newsletter</h2>
+      <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
       <button type="submit" disabled={isSending}>
         Sign up
       </button>
-      <p id="status" />
-      {renderMessage()}
+      <Terms />
     </form>
   );
 }
 `,
 };
 
-/** One longer file per member that shows all five of their anti-patterns together. */
+/** One realistic file per member that contains all five of their anti-patterns. */
 export const memberSamples: Sample[] = [
   {
     id: "muddasar",
-    title: "Shopping cart class",
-    description: "Variable Re-assign, Assignment in Conditional Statement, This-Assign, Extra Bind and Lengthy Lines.",
-    fileName: "cart.js",
+    title: "Report loader",
+    description: "The five async anti-patterns with await and Promise.resolve().",
+    fileName: "reports.js",
     owner: "muddasar",
-    code: `// cart.js: a small shopping cart widget
-class Cart {
-  constructor(element) {
-    this.element = element;
-    this.items = [];
-    this.formatPrice = this.formatPrice.bind(this);
-  }
+    code: `const BASE_URL = "/api/reports";
 
-  formatPrice(amount) {
-    return "Rs " + amount.toFixed(2);
+/** Loads one report from the server. */
+export async function loadReport(id) {
+  const response = await fetch(BASE_URL + "/" + id);
+  if (!response.ok) {
+    throw new Error("Could not load report " + id);
   }
-
-  add(item, quantity) {
-    quantity = Number(quantity) || 1;
-    let total = item.price * quantity;
-    total = \`\${quantity} x \${item.name} = \${this.formatPrice(total)}\`;
-    this.items.push({ id: item.id, name: item.name, price: item.price, quantity: quantity, label: total });
-    return total;
-  }
-
-  remove(id) {
-    let item;
-    if (item = this.items.find((entry) => entry.id === id)) {
-      this.items.splice(this.items.indexOf(item), 1);
-    }
-  }
-
-  watch() {
-    var self = this;
-    this.element.addEventListener("click", function (event) {
-      const id = event.target.dataset.remove;
-      if (id) {
-        self.remove(id);
-      }
-    });
-  }
+  return await response.json();
 }
 
-export default Cart;
+/** Loads every report on the page. */
+export async function loadReports(ids) {
+  const reports = [];
+  for (const id of ids) {
+    const report = await loadReport(id);
+    reports.push({ ...report, loadedAt: Date.now() });
+  }
+  return reports;
+}
+
+/** The title shown above a report. */
+export async function getTitle(report) {
+  const date = new Date(report.createdAt);
+  return report.name + " (" + date.getFullYear() + ")";
+}
+
+/** The reports that match the filter the user saved. */
+export function applySavedFilter(reports, filter) {
+  return Promise.resolve(filter.text).then((text) => {
+    const word = text.trim().toLowerCase();
+    return reports.filter((report) => report.name.toLowerCase().includes(word));
+  });
+}
+
+/** The page size the user chose, or 20. */
+export function getPageSize(storage) {
+  return new Promise((resolve) => {
+    const saved = Number(storage.getItem("page-size"));
+    if (saved > 0) {
+      resolve(saved);
+    } else {
+      resolve(20);
+    }
+  });
+}
 `,
   },
   {
     id: "nafeesa",
-    title: "Profile card classes",
-    description:
-      "Force Update, Props in Initial State, Uncontrolled Components, JSX Outside the Render Method and Inheritance Instead of Composition.",
-    fileName: "profile-card.jsx",
+    title: "Task board",
+    description: "The five React anti-patterns that cause renders nobody needs.",
+    fileName: "task-board.jsx",
     owner: "nafeesa",
-    code: `import React from "react";
+    code: `import { useState } from "react";
 
-class Card extends React.Component {
-  renderTitle() {
-    return <h2 className="card-title">{this.props.title}</h2>;
-  }
-
-  render() {
-    return (
-      <section className="card">
-        {this.renderTitle()}
-        {this.props.children}
-      </section>
-    );
-  }
+function BoardHelp() {
+  return <p className="help">Click a task to mark it as done.</p>;
 }
 
-class ProfileCard extends Card {
-  constructor(props) {
-    super(props);
-    this.state = { name: props.name };
-    this.nameInput = React.createRef();
+function Task({ task }) {
+  return <span className={task.done ? "task done" : "task"}>{task.title}</span>;
+}
+
+function ClearButton({ onClear }) {
+  return (
+    <button type="button" onClick={onClear}>
+      Clear the list
+    </button>
+  );
+}
+
+export default function TaskBoard({ initialTasks, onLog }) {
+  const [tasks, setTasks] = useState(initialTasks);
+  const [title, setTitle] = useState("");
+  const [addedCount, setAddedCount] = useState(0);
+
+  function handleAdd(event) {
+    event.preventDefault();
+    setTasks([...tasks, { id: Date.now(), title: title.trim(), done: false }]);
+    setTitle("");
+    onLog("Tasks added before this one: " + addedCount);
+    setAddedCount(addedCount + 1);
   }
 
-  save = () => {
-    this.props.onSave(this.nameInput.current.value);
-    this.forceUpdate();
+  const handleClear = () => {
+    setTasks([]);
+    onLog("Cleared the list");
   };
 
-  render() {
-    return (
-      <section className="card">
-        {this.renderTitle()}
-        <p>Hello, {this.state.name}</p>
-        <input ref={this.nameInput} defaultValue={this.state.name} />
-        <button onClick={this.save}>Save</button>
-      </section>
-    );
-  }
-}
+  const toggle = (id) => {
+    setTasks(tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)));
+  };
 
-export default ProfileCard;
+  return (
+    <section>
+      <BoardHelp />
+      <form onSubmit={handleAdd}>
+        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="New task" />
+        <button type="submit">Add</button>
+      </form>
+      <ul>
+        {tasks.map((task) => (
+          <li key={task.id} onClick={() => toggle(task.id)}>
+            <Task task={task} />
+          </li>
+        ))}
+      </ul>
+      <ClearButton onClear={handleClear} />
+    </section>
+  );
+}
 `,
   },
   {
     id: "abeera",
-    title: "User card component",
-    description: "Direct DOM Manipulation, Too Many Props, Large Component, Large File and Multiple Booleans for State.",
-    fileName: "user-card.jsx",
+    title: "Chat widget",
+    description: "Five ways to leak data or let a script in.",
+    fileName: "chat-widget.js",
     owner: "abeera",
-    code: `import { useState } from "react";
+    code: `const chatConfig = {
+  server: "wss://chat.example.com",
+  apiKey: "chat_7d1e90b2c4f85a",
+};
 
-function Avatar({ src, name }) {
-  return <img className="avatar" src={src} alt={name} />;
+const list = document.querySelector("#messages");
+const status = document.querySelector("#status");
+
+/** Signs the visitor in, and remembers their name for next time. */
+export async function signIn(name, password) {
+  console.log("Signing in", { name, password });
+  const session = await openSession(chatConfig, name, password);
+  document.cookie = "chat-name=" + encodeURIComponent(name) + "; path=/; max-age=2592000";
+  status.innerHTML = "Signed in as " + name;
+  return session;
 }
 
-function Stat({ label, value }) {
-  return (
-    <div className="stat">
-      <strong>{value}</strong>
-      <span>{label}</span>
-    </div>
+/** Adds one message to the list. */
+export function showMessage(message) {
+  list.insertAdjacentHTML(
+    "beforeend",
+    \`<li><strong>\${message.author}</strong><p>\${message.text}</p></li>\`,
   );
 }
 
-export default function UserCard({
-  id,
-  name,
-  email,
-  avatar,
-  role,
-  team,
-  city,
-  joinedAt,
-  bio,
-  website,
-  followers,
-  following,
-  posts,
-  onFollow,
-  onMessage,
-}) {
-  const [isSending, setIsSending] = useState(false);
-  const [isSent, setIsSent] = useState(false);
-  const [isFailed, setIsFailed] = useState(false);
-
-  function sendMessage() {
-    setIsSending(true);
-    onMessage(id)
-      .then(() => {
-        setIsSending(false);
-        setIsSent(true);
-      })
-      .catch(() => {
-        setIsSending(false);
-        setIsFailed(true);
-      });
-  }
-
-  function highlight() {
-    document.getElementById("user-" + id).classList.add("highlighted");
-  }
-
-  function copyEmail() {
-    navigator.clipboard.writeText(email);
-  }
-
-  function joinedLabel() {
-    return new Date(joinedAt).toLocaleDateString();
-  }
-
-  function websiteHost() {
-    return new URL(website).hostname;
-  }
-
-  return (
-    <article id={"user-" + id} className="user-card" onMouseEnter={highlight}>
-      <Avatar src={avatar} name={name} />
-      <h2>{name}</h2>
-      <p>
-        {role}, {team}, {city}
-      </p>
-      <p>{bio}</p>
-      <a href={website}>{websiteHost()}</a>
-      <p>Joined {joinedLabel()}</p>
-      <div className="stats">
-        <Stat label="Followers" value={followers} />
-        <Stat label="Following" value={following} />
-        <Stat label="Posts" value={posts} />
-      </div>
-      <button onClick={() => onFollow(id)}>Follow</button>
-      <button onClick={sendMessage} disabled={isSending}>
-        {isSending ? "Sending..." : isSent ? "Sent" : "Message"}
-      </button>
-      {isFailed && <p className="error">Could not send the message.</p>}
-      <button onClick={copyEmail}>Copy email</button>
-    </article>
-  );
+/** Tells the page around the widget how many messages are new. */
+export function reportUnread(count) {
+  window.parent.postMessage({ type: "unread", count }, "*");
 }
+
+window.addEventListener("message", (event) => {
+  if (event.data.type === "message") {
+    showMessage(event.data.message);
+  }
+});
 `,
   },
   {
     id: "daniyal",
-    title: "Settings loader",
-    description: "Use of eval(), Loose Equality, Undeclared Variable, Use Before Define and Missing Curly Braces.",
-    fileName: "settings.js",
+    title: "Backup service",
+    description: "Three promise anti-patterns, JSON by hand and weak cryptography.",
+    fileName: "backup.js",
     owner: "daniyal",
-    code: `// settings.js: loads the user's saved settings and applies them
-const welcome = "Welcome back, " + userName;
-const userName = localStorage.getItem("name") || "guest";
+    code: `import { createHash } from "node:crypto";
+import fs from "node:fs";
 
-applySettings();
-
-function applySettings() {
-  const saved = localStorage.getItem("settings");
-  if (saved == null) return;
-
-  const settings = eval("(" + saved + ")");
-  if (settings.theme != "dark") document.body.classList.remove("dark");
-  if (settings.fontSize) {
-    document.documentElement.style.fontSize = setings.fontSize + "px";
-  }
-  lastApplied = Date.now();
+/** Reads a file from the backup folder. */
+export function readBackup(name) {
+  return new Promise((resolve, reject) => {
+    fs.readFile("backups/" + name, "utf8", (error, text) => {
+      if (error) {
+        reject(error);
+      } else {
+        resolve(text);
+      }
+    });
+  });
 }
 
-document.title = welcome;
+/** Sends a backup to the storage service. */
+export function upload(storage, name, text) {
+  return new Promise((resolve, reject) => {
+    storage
+      .save(name, text)
+      .then((result) => resolve(result.url))
+      .catch((error) => reject(error));
+  });
+}
+
+/** Lists the backups that are finished. */
+export function listFinished(storage) {
+  return storage.list().then((files) => {
+    if (files.length === 0) {
+      return Promise.reject(new Error("There are no backups yet"));
+    }
+    return Promise.resolve(files.filter((file) => file.finished));
+  });
+}
+
+/** The line that describes a backup in the log file. */
+export function describe(file) {
+  const checksum = createHash("sha1").update(file.text).digest("hex");
+  return \`{"name": "\${file.name}", "size": \${file.size}, "checksum": "\${checksum}"}\`;
+}
 `,
   },
 ];
@@ -288,44 +281,55 @@ document.title = welcome;
 export const cleanSample: Sample = {
   id: "clean",
   title: "Clean code",
-  description: "A note form written without any of the 20 anti-patterns.",
-  fileName: "note-form.jsx",
-  code: `import { useState } from "react";
+  description: "A product search written without any of the 20 anti-patterns.",
+  fileName: "product-search.jsx",
+  code: `import { memo, useCallback, useRef, useState } from "react";
 
-const MAX_LENGTH = 280;
-
-function CharacterCount({ count }) {
-  const left = MAX_LENGTH - count;
-  return <span className={left < 0 ? "count over" : "count"}>{left}</span>;
+async function findProducts(text) {
+  const response = await fetch("/api/products?q=" + encodeURIComponent(text));
+  if (!response.ok) {
+    throw new Error("The search didn't work. Please try again.");
+  }
+  return response.json();
 }
 
-export default function NoteForm({ onSave }) {
-  const [text, setText] = useState("");
-  const [status, setStatus] = useState("idle");
+const Product = memo(function Product({ product, onChoose }) {
+  return (
+    <li>
+      <button type="button" onClick={() => onChoose(product.id)}>
+        {product.name}
+      </button>
+    </li>
+  );
+});
+
+export default function ProductSearch({ onChoose }) {
+  const searchRef = useRef(null);
+  const [products, setProducts] = useState([]);
+  const [error, setError] = useState("");
+
+  const handleChoose = useCallback((id) => onChoose(id), [onChoose]);
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (text.trim() === "") {
-      return;
-    }
-    setStatus("saving");
+    setError("");
     try {
-      await onSave(text);
-      setText("");
-      setStatus("saved");
-    } catch {
-      setStatus("error");
+      setProducts(await findProducts(searchRef.current.value));
+    } catch (problem) {
+      setError(problem.message);
     }
   }
 
   return (
     <form onSubmit={handleSubmit}>
-      <textarea value={text} onChange={(event) => setText(event.target.value)} />
-      <CharacterCount count={text.length} />
-      <button type="submit" disabled={status === "saving"}>
-        {status === "saving" ? "Saving..." : "Save note"}
-      </button>
-      {status === "error" && <p role="alert">Could not save the note.</p>}
+      <input ref={searchRef} type="search" />
+      <button type="submit">Search</button>
+      {error && <p role="alert">{error}</p>}
+      <ul>
+        {products.map((product) => (
+          <Product key={product.id} product={product} onChoose={handleChoose} />
+        ))}
+      </ul>
     </form>
   );
 }

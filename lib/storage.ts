@@ -1,12 +1,10 @@
 /** What the site keeps in this browser's localStorage. */
 export const storageKeys = {
   /** The code in the detector and its file name. */
-  code: "apd-code",
-  settings: "apd-settings",
+  code: "apd2-code",
+  settings: "apd2-settings",
   /** The history of the code, for the report page. */
-  session: "apd-session",
-  /** Guide steps marked done. */
-  guides: "apd-guides",
+  session: "apd2-session",
 } as const;
 
 /** Small JSON helpers for localStorage that never throw (private mode, full storage, bad data). */

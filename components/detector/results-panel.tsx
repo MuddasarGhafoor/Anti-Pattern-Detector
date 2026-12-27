@@ -8,7 +8,6 @@ import {
   ClipboardCopy,
   FileCodeCorner,
   Info,
-  ListChecks,
   LoaderCircle,
   TriangleAlert,
   WandSparkles,
@@ -22,6 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding, ParseError } from "@/lib/detector/types";
+import { canFix } from "@/lib/edition";
 import { cn } from "@/lib/utils";
 
 export type MemberFilter = "all" | MemberId;
@@ -37,7 +37,6 @@ type ResultsPanelProps = {
   pending: string | null;
   onReveal: (finding: Finding) => void;
   onFix: (finding: Finding) => void;
-  onOpenGuide: (finding: Finding) => void;
   onFixAll: () => void;
   onCopyReport: () => void;
   onShowError: (error: ParseError) => void;
@@ -63,13 +62,11 @@ function FindingRow({
   pending,
   onReveal,
   onFix,
-  onOpenGuide,
 }: {
   finding: Finding;
   pending: string | null;
   onReveal: (finding: Finding) => void;
   onFix: (finding: Finding) => void;
-  onOpenGuide: (finding: Finding) => void;
 }) {
   const fix = finding.fix;
   const running = pending === finding.key || pending === "all";
@@ -85,15 +82,6 @@ function FindingRow({
           <InlineCode text={finding.message} />
         </span>
       </button>
-      {finding.guide && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 pl-[4.25rem]">
-          <Button size="xs" variant="outline" onClick={() => onOpenGuide(finding)}>
-            <ListChecks />
-            Step-by-step guide
-          </Button>
-          <span className="text-xs text-muted-foreground">{finding.guide.steps.length} steps</span>
-        </div>
-      )}
       {fix && (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-[4.25rem]">
           <Button size="xs" variant="outline" disabled={pending !== null} onClick={() => onFix(finding)}>
@@ -102,7 +90,6 @@ function FindingRow({
               <InlineCode text={fix.label} className="bg-transparent px-0" />
             </span>
           </Button>
-          {fix.guess && <span className="text-xs text-muted-foreground">Suggestion, not in Fix all</span>}
           {fix.caution && (
             <Tooltip>
               <TooltipTrigger
@@ -127,7 +114,7 @@ function FindingRow({
   );
 }
 
-/** Findings grouped by member and anti-pattern, with fixes, filters and a copyable report. */
+/** Findings grouped by member and anti-pattern, with filters, a copyable report and (in the refactoring version) fixes. */
 export function ResultsPanel({
   result,
   settings,
@@ -137,7 +124,6 @@ export function ResultsPanel({
   pending,
   onReveal,
   onFix,
-  onOpenGuide,
   onFixAll,
   onCopyReport,
   onShowError,
@@ -151,12 +137,12 @@ export function ResultsPanel({
     severityCounts[pattern.severity]++;
     memberCounts.set(pattern.owner, (memberCounts.get(pattern.owner) ?? 0) + 1);
   }
-  const fixable = findings.filter((finding) => finding.fix && !finding.fix.guess).length;
+  const fixable = findings.filter((finding) => finding.fix).length;
   const visible = filter === "all" ? findings : findings.filter((finding) => antiPatternById[finding.ruleId].owner === filter);
   const enabledCount = antiPatternIds.length - settings.disabled.length;
   const skippedReact =
     result?.ok && !result.isReact
-      ? antiPatterns.filter((pattern) => pattern.category === "React" && pattern.id !== "large-file").length
+      ? antiPatterns.filter((pattern) => pattern.category === "React" && !settings.disabled.includes(pattern.id)).length
       : 0;
 
   return (
@@ -192,10 +178,12 @@ export function ResultsPanel({
               </TooltipTrigger>
               <TooltipContent>Copy a Markdown report</TooltipContent>
             </Tooltip>
-            <Button size="sm" disabled={fixable === 0 || pending !== null} onClick={onFixAll}>
-              {pending === "all" ? <LoaderCircle className="animate-spin" /> : <WandSparkles />}
-              Fix all{fixable > 0 && <span className="font-mono">{fixable}</span>}
-            </Button>
+            {canFix && (
+              <Button size="sm" disabled={fixable === 0 || pending !== null} onClick={onFixAll}>
+                {pending === "all" ? <LoaderCircle className="animate-spin" /> : <WandSparkles />}
+                Fix all{fixable > 0 && <span className="font-mono">{fixable}</span>}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -258,8 +246,8 @@ export function ResultsPanel({
         ) : findings.length === 0 ? (
           <EmptyState icon={<CircleCheck className="size-5 text-primary" />} title="No anti-patterns found">
             <p>
-              All {enabledCount} enabled checks passed.
-              {skippedReact > 0 && ` The ${skippedReact} React-only checks were skipped because this code doesn't use React.`}
+              All {enabledCount - skippedReact} checks passed.
+              {skippedReact > 0 && ` The ${skippedReact} React checks were skipped because this code doesn't use React.`}
             </p>
           </EmptyState>
         ) : (
@@ -281,7 +269,7 @@ export function ResultsPanel({
                 <div key={member.id} className="space-y-2">
                   <h3 className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                     <span>{member.name}</span>
-                    <span className="font-mono">{member.focus}</span>
+                    <span>{member.focus}</span>
                   </h3>
                   {groups.map(({ pattern, items }) => (
                     <div key={pattern.id} className="overflow-hidden rounded-xl border bg-card">
@@ -306,7 +294,6 @@ export function ResultsPanel({
                             pending={pending}
                             onReveal={onReveal}
                             onFix={onFix}
-                            onOpenGuide={onOpenGuide}
                           />
                         ))}
                       </ul>

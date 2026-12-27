@@ -1,681 +1,733 @@
 export const antiPatternIds = [
-  // Muddasar Ali Ghafoor (JavaScript)
-  "variable-reassign",
-  "assignment-in-condition",
-  "this-assign",
-  "extra-bind",
-  "lengthy-lines",
+  // Muddasar Ali Ghafoor (Async)
+  "async-function-no-await",
+  "async-function-awaited-return",
+  "loop-over-array-with-await",
+  "promise-resolve-then",
+  "executor-one-arg-used",
   // Nafeesa Mushtaq (React)
-  "force-update",
-  "props-in-initial-state",
-  "uncontrolled-components",
-  "jsx-outside-render",
-  "inheritance-instead-of-composition",
-  // Abeera (React)
-  "direct-dom-manipulation",
-  "too-many-props",
-  "large-component",
-  "large-file",
-  "multiple-booleans-for-state",
-  // Muhammad Daniyal Aslam (JavaScript)
-  "use-of-eval",
-  "loose-equality",
-  "undeclared-variable",
-  "use-before-define",
-  "missing-curly-braces",
+  "controlled-component",
+  "state-not-affecting-ui",
+  "propless-child-component",
+  "child-with-object-or-array-prop",
+  "child-with-function-prop",
+  // Abeera (Security)
+  "hard-coded-sensitive-information",
+  "insecure-dom-manipulation",
+  "unverified-cross-origin-communication",
+  "unprotected-cookies",
+  "logging-sensitive-information",
+  // Muhammad Daniyal Aslam (Async and Security)
+  "reaction-returns-promise",
+  "custom-promisification",
+  "explicit-promise-constructor",
+  "json-injection",
+  "weak-cryptography",
 ] as const;
 
 export type AntiPatternId = (typeof antiPatternIds)[number];
 
 export type Severity = "high" | "medium" | "low";
 
+export type Category = "Async" | "React" | "Security";
+
 export type AntiPattern = {
   id: AntiPatternId;
   name: string;
   owner: "muddasar" | "nafeesa" | "abeera" | "daniyal";
-  category: "JavaScript" | "React";
+  category: Category;
   severity: Severity;
   /** One sentence for cards and results. */
   summary: string;
   /** Why it's a problem. */
   why: string;
-  /** How this tool finds it. */
+  /** How this tool finds it, and what it leaves alone. */
   detection: string;
-  /** How to fix it by hand. */
+  /** The solution from the paper. */
   fix: string;
-  /** What the automatic fix does, or null when it has to be fixed by hand. */
-  autoFix: string | null;
-  /** Where the definition comes from. */
-  source: string;
+  /** What the automatic fix does. */
+  autoFix: string;
+  /** The paper it comes from (see content/papers.ts). */
+  paper: "drasync" | "reactor" | "security";
+  /** What the paper calls it. */
+  paperName: string;
   bad: string;
   good: string;
 };
 
-const saboury = "Saboury et al., “An Empirical Study of Code Smells in JavaScript Projects” (SANER 2017)";
-const reactSniffer = "Ferreira & Valente, “Detecting Code Smells in React-based Web Apps” (IST 2023), ReactSniffer";
-
 export const antiPatterns: AntiPattern[] = [
-  // ───────────── Muddasar Ali Ghafoor · JavaScript ─────────────
+  // ───────────── Muddasar Ali Ghafoor · Async ─────────────
   {
-    id: "variable-reassign",
-    name: "Variable Re-assign",
+    id: "async-function-no-await",
+    name: "Async Function Without Await",
     owner: "muddasar",
-    category: "JavaScript",
-    severity: "medium",
-    summary: "One variable is reused in the same scope to hold different things.",
-    why: "When a name holds a number on one line and a string a few lines later, readers can't trust what it means at any point. Reassigning a parameter also hides the value that was passed in, which makes debugging harder.",
+    category: "Async",
+    severity: "low",
+    summary: "A function is marked `async` but never awaits anything.",
+    why: "Every call to an async function creates a promise, and the caller has to wait for it even when the answer is already there. It also tells readers that the function does something slow when it doesn't.",
     detection:
-      "Uses Babel's scope analysis to find every binding that is written more than once. It flags reassigned function parameters, variables redeclared with var, and variables that switch to a different kind of value (for example a number, then a string). Loop counters and += style updates are allowed.",
-    fix: "Give each value its own well-named const. Keep parameters read-only and put the adjusted value in a new variable.",
-    autoFix: "Creates a new const for the new value and renames the later uses, when every later use is in the same block.",
-    source: saboury,
-    bad: `function formatPrice(price) {
-  price = Number(price);
-  let label = 0;
-  label = "Rs " + price.toFixed(2);
-  return label;
+      "Reports async functions with no `await` (or `for await`) of their own. Async generators and Next.js server actions are left out: those have to be async.",
+    fix: "Remove the `async` keyword. If callers use `.then()` on the result, return a promise explicitly.",
+    autoFix: "Removes `async`. When the file chains `.then()`, `.catch()` or `.finally()` on the result, the function keeps returning a promise with `Promise.resolve()` and `Promise.reject()`.",
+    paper: "drasync",
+    paperName: "asyncFunctionNoAwait",
+    bad: `async function getFullName(user) {
+  return user.firstName + " " + user.lastName;
+}
+
+async function showProfile(user) {
+  const name = await getFullName(user);
+  await renderProfile(name);
 }`,
-    good: `function formatPrice(price) {
-  const amount = Number(price);
-  const label = "Rs " + amount.toFixed(2);
-  return label;
+    good: `function getFullName(user) {
+  return user.firstName + " " + user.lastName;
+}
+
+async function showProfile(user) {
+  const name = await getFullName(user);
+  await renderProfile(name);
 }`,
   },
   {
-    id: "assignment-in-condition",
-    name: "Assignment in Conditional Statement",
+    id: "async-function-awaited-return",
+    name: "Awaited Return in Async Function",
     owner: "muddasar",
-    category: "JavaScript",
+    category: "Async",
+    severity: "low",
+    summary: "An async function uses `return await` instead of returning the promise itself.",
+    why: "The promise of an async function already follows the promise it returns. With `return await` the function first waits, takes the value out and then wraps it in a promise again, which costs an extra step on every call.",
+    detection:
+      "Reports `return await` in async functions and async arrow functions with an awaited expression as their body. Inside a try block it's allowed, because there the `await` lets the catch see the error.",
+    fix: "Return the promise without `await`.",
+    autoFix: "Removes the `await`.",
+    paper: "drasync",
+    paperName: "asyncFunctionAwaitedReturn",
+    bad: `async function loadUser(id) {
+  const response = await fetch("/api/users/" + id);
+  return await response.json();
+}`,
+    good: `async function loadUser(id) {
+  const response = await fetch("/api/users/" + id);
+  return response.json();
+}`,
+  },
+  {
+    id: "loop-over-array-with-await",
+    name: "Loop Over Array With Await",
+    owner: "muddasar",
+    category: "Async",
     severity: "high",
-    summary: "An = inside an if, while or ternary condition assigns instead of comparing.",
-    why: "if (x = 5) is almost always a typo for x === 5: it sets x and is always true. Even when the assignment is intended, it hides a side effect inside a condition, where nobody expects one.",
+    summary: "A loop awaits each item before it starts the next one.",
+    why: "Ten requests of 200 ms take two seconds one after the other, and about 200 ms together. When the rounds don't need each other's results, waiting in the loop only makes users wait longer.",
     detection:
-      "Looks at the test of every if, while, do...while, for and ternary and reports assignment expressions inside it (ignoring nested functions). Same idea as ESLint's no-cond-assign.",
-    fix: "Use === to compare. If you really meant to assign, do it on its own line before the condition.",
-    autoFix: "Turns = into === when the right side is a literal; otherwise moves the assignment out of the if, or rewrites the while as a for loop.",
-    source: `${saboury}; ESLint no-cond-assign`,
-    bad: `function checkRole(user) {
-  if (user.role = "admin") {
-    return "Full access";
+      "Finds `for...of`, `for...in` and counting for loops over an array that `await` in their body. A loop is reported only when its rounds are independent: no `break` or `return`, no values carried from one round to the next, and no deliberate pause such as `sleep()`.",
+    fix: "Turn the loop into `items.map()` and wait for all promises at once with `Promise.all()`.",
+    autoFix: "Rewrites the loop as `await Promise.all(items.map(...))`. An array filled with `push()` becomes the result of `Promise.all()`.",
+    paper: "drasync",
+    paperName: "loopOverArrayWithAwait",
+    bad: `async function loadProducts(ids) {
+  const products = [];
+  for (const id of ids) {
+    const response = await fetch("/api/products/" + id);
+    products.push(await response.json());
   }
-  return "Read only";
+  return products;
 }`,
-    good: `function checkRole(user) {
-  if (user.role === "admin") {
-    return "Full access";
-  }
-  return "Read only";
-}`,
-  },
-  {
-    id: "this-assign",
-    name: "This-Assign",
-    owner: "muddasar",
-    category: "JavaScript",
-    severity: "low",
-    summary: "this is saved in a variable like self or that so callbacks can reach it.",
-    why: "var self = this was a workaround from before arrow functions. It adds a second name for the same object, and it's easy to mix up this and self inside the callback.",
-    detection: "Reports variables initialised with this and assignments of this to a plain variable.",
-    fix: "Use an arrow function for the callback: it keeps the outer this automatically.",
-    autoFix: "Turns the callbacks into arrow functions, replaces self with this and removes the alias (when the callbacks don't need their own this or arguments).",
-    source: `${saboury}; ESLint consistent-this`,
-    bad: `function Timer() {
-  this.seconds = 0;
-  var self = this;
-  setInterval(function () {
-    self.seconds++;
-  }, 1000);
-}`,
-    good: `function Timer() {
-  this.seconds = 0;
-  setInterval(() => {
-    this.seconds++;
-  }, 1000);
+    good: `async function loadProducts(ids) {
+  const products = await Promise.all(ids.map(async (id) => {
+    const response = await fetch("/api/products/" + id);
+    return response.json();
+  }));
+  return products;
 }`,
   },
   {
-    id: "extra-bind",
-    name: "Extra Bind",
+    id: "promise-resolve-then",
+    name: "Promise.resolve().then()",
     owner: "muddasar",
-    category: "JavaScript",
+    category: "Async",
     severity: "low",
-    summary: ".bind() is called on a function that doesn't use this, or can't be rebound.",
-    why: "bind creates a new function on every call. If the function never reads this, or it's an arrow function that ignores bind, the call only adds overhead and suggests a dependency that isn't there.",
+    summary: "A value is wrapped in `Promise.resolve()` only to call `.then()` on it.",
+    why: "It creates two promises to run a function on a value that is already there. The function also runs later than it has to, which makes the order of things harder to follow.",
     detection:
-      "Finds .bind(ctx) calls with only a context argument, follows the target to its function (inline, a named function, or a class method) and checks whether it reads this. Arrow functions are always reported. Same idea as ESLint's no-extra-bind.",
-    fix: "Remove the .bind() call.",
-    autoFix: "Removes .bind(...), or the whole this.x = this.x.bind(this) line in a constructor.",
-    source: `${saboury}; ESLint no-extra-bind`,
-    bad: `const logger = {
-  prefix: "[app]",
-  log: function (message) {
-    console.log(message);
-  }.bind(this),
-};`,
-    good: `const logger = {
-  prefix: "[app]",
-  log: function (message) {
-    console.log(message);
-  },
-};`,
+      "Reports `Promise.resolve(value).then(...)` when the value is known, a plain name or already a promise. Calls to unknown functions are left alone, because their result may or may not be a promise. So is `Promise.resolve().then(run);` on its own line, the usual way to run something a moment later.",
+    fix: "Call the function directly: `Promise.resolve(f(value))`. When the value is a promise already, call `.then()` on it.",
+    autoFix: "Moves the function call inside `Promise.resolve()`, or uses the promise itself. When a `.catch()` follows, it uses `Promise.try()` so that errors still get there.",
+    paper: "drasync",
+    paperName: "promiseResolveThen",
+    bad: `function getSettings(cache) {
+  return Promise.resolve(cache.settings).then((settings) => {
+    return parseSettings(settings);
+  });
+}`,
+    good: `function getSettings(cache) {
+  return Promise.resolve(parseSettings(cache.settings));
+}`,
   },
   {
-    id: "lengthy-lines",
-    name: "Lengthy Lines",
+    id: "executor-one-arg-used",
+    name: "Promise Executor With One Outcome",
     owner: "muddasar",
-    category: "JavaScript",
-    severity: "low",
-    summary: "A line is longer than the line-length limit.",
-    why: "Long lines force horizontal scrolling, hide code in side-by-side diffs and usually pack too much logic into one place.",
+    category: "Async",
+    severity: "medium",
+    summary: "A new Promise only ever resolves, or only ever rejects.",
+    why: "The Promise constructor is for code that can go both ways. With only one outcome it's a long way to write `Promise.resolve()` or `Promise.reject()`, and an error in a callback inside it can leave the promise waiting forever.",
     detection:
-      "Measures every line (tabs count as 4 columns) against the limit, 100 characters by default as in the Airbnb style guide. Lines containing a URL are skipped because URLs can't be split.",
-    fix: "Break long calls, conditions and JSX attributes onto separate lines, or pull parts into named variables.",
-    autoFix: "Reformats just that statement with Prettier at the line-length limit, keeping your quotes, semicolons and indentation.",
-    source: `${saboury}; Airbnb JavaScript Style Guide (100 characters)`,
-    bad: `const message = createNotification(currentUser.firstName, currentUser.lastName, "Your order has shipped", true);`,
-    good: `const message = createNotification(
-  currentUser.firstName,
-  currentUser.lastName,
-  "Your order has shipped",
-  true,
-);`,
+      "Finds `new Promise(...)` where only `resolve` or only `reject` is used: with a value, on every path of the function, in an async function or in the `.then()` of another promise. Timers and events are left out, as in the paper: they need the constructor.",
+    fix: "Use `Promise.resolve()` or `Promise.reject()`, or return the promise that is already there.",
+    autoFix: "Replaces the constructor with `Promise.resolve()`, `Promise.reject()`, the existing promise or an async function.",
+    paper: "drasync",
+    paperName: "executorOneArgUsed",
+    bad: `function readTheme(storage) {
+  return new Promise((resolve) => {
+    const saved = storage.getItem("theme");
+    resolve(saved ?? "light");
+  });
+}`,
+    good: `function readTheme(storage) {
+  const saved = storage.getItem("theme");
+  return Promise.resolve(saved ?? "light");
+}`,
   },
 
   // ───────────── Nafeesa Mushtaq · React ─────────────
   {
-    id: "force-update",
-    name: "Force Update",
-    owner: "nafeesa",
-    category: "React",
-    severity: "high",
-    summary: "The component forces a re-render instead of letting state changes drive it.",
-    why: "forceUpdate(), dummy reducers and page reloads re-render without telling React what changed. It usually means data is kept somewhere React can't see, so the UI and the data drift apart.",
-    detection:
-      "Reports calls to forceUpdate(), location.reload(), useReducer with a reducer that only counts up or flips a flag, and useState whose value is ignored and whose setter is only used to re-render.",
-    fix: "Keep the data that changes in state (useState / this.setState) and update it; React re-renders by itself.",
-    autoFix: null,
-    source: reactSniffer,
-    bad: `import { Component } from "react";
-
-class Cart extends Component {
-  items = [];
-
-  addItem(item) {
-    this.items.push(item);
-    this.forceUpdate();
-  }
-
-  render() {
-    return <p>{this.items.length} items</p>;
-  }
-}`,
-    good: `import { Component } from "react";
-
-class Cart extends Component {
-  state = { items: [] };
-
-  addItem(item) {
-    this.setState({ items: [...this.state.items, item] });
-  }
-
-  render() {
-    return <p>{this.state.items.length} items</p>;
-  }
-}`,
-  },
-  {
-    id: "props-in-initial-state",
-    name: "Props in Initial State",
+    id: "controlled-component",
+    name: "Controlled Component",
     owner: "nafeesa",
     category: "React",
     severity: "medium",
-    summary: "State is initialised from a prop, so it goes stale when the prop changes.",
-    why: "State is only initialised once. If the parent later passes a new value, the component keeps showing the old copy, and now there are two sources of truth for the same data.",
+    summary: "A field's text is kept in state although only event code reads it.",
+    why: "Each key press changes the state, and each change renders the whole component again. The screen never shows the value anywhere else, so all those renders give the same result.",
     detection:
-      "In function components, reports useState(...) whose initial value reads a prop. In class components, reports this.state / state = { ... } entries that read props or this.props.",
-    fix: "Read the prop directly. If the component really needs its own editable copy, name the prop initialX and reset the component with a key when it should start over.",
-    autoFix: "When the state is never changed, removes it and uses the prop directly.",
-    source: reactSniffer,
+      "Finds state that is only used as the value of one input, textarea or select (or `checked` for a checkbox), set from its `onChange`, and read in event handlers. Fields that are shown elsewhere, checked while typing or drawn in a condition or list are left out.",
+    fix: "Make it an uncontrolled component: give the field a ref and read `ref.current.value` when it's needed.",
+    autoFix: "Replaces the state with `useRef`, `value` with `ref` (and `defaultValue` when there is a starting text), removes the `onChange` and updates the event handlers.",
+    paper: "reactor",
+    paperName: "Controlled Component",
     bad: `import { useState } from "react";
 
-function Greeting({ name }) {
-  const [displayName] = useState(name);
-  return <h2>Hello, {displayName}</h2>;
-}`,
-    good: `function Greeting({ name }) {
-  return <h2>Hello, {name}</h2>;
-}`,
-  },
-  {
-    id: "uncontrolled-components",
-    name: "Uncontrolled Components",
-    owner: "nafeesa",
-    category: "React",
-    severity: "medium",
-    summary: "A form field keeps its value in the DOM instead of in React state.",
-    why: "When an input is read through a ref (or only given a defaultValue), React doesn't know its value. Validation, resetting and showing the value elsewhere all need extra DOM code.",
-    detection:
-      "Reports input, textarea and select elements that have a ref or a defaultValue / defaultChecked but no value / checked. File, submit, button, hidden and radio inputs are skipped.",
-    fix: "Store the value in state and pass value plus onChange to the field.",
-    autoFix: "Adds a useState for the field, passes value and onChange, and replaces ref.current.value with the state (imports useState if needed).",
-    source: reactSniffer,
-    bad: `import { useRef } from "react";
+function NewsletterForm({ onSubscribe }) {
+  const [email, setEmail] = useState("");
 
-function Search({ onSearch }) {
-  const queryRef = useRef(null);
-
-  function submit() {
-    onSearch(queryRef.current.value);
+  function handleSubmit(event) {
+    event.preventDefault();
+    onSubscribe(email);
+    setEmail("");
   }
 
   return (
-    <div>
-      <input ref={queryRef} />
-      <button onClick={submit}>Search</button>
-    </div>
+    <form onSubmit={handleSubmit}>
+      <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+      <button type="submit">Subscribe</button>
+    </form>
   );
 }`,
-    good: `import { useState } from "react";
+    good: `import { useRef } from "react";
 
-function Search({ onSearch }) {
-  const [query, setQuery] = useState("");
+function NewsletterForm({ onSubscribe }) {
+  const emailRef = useRef(null);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    onSubscribe(emailRef.current.value);
+    emailRef.current.value = "";
+  }
 
   return (
-    <div>
-      <input value={query} onChange={(event) => setQuery(event.target.value)} />
-      <button onClick={() => onSearch(query)}>Search</button>
-    </div>
+    <form onSubmit={handleSubmit}>
+      <input type="email" ref={emailRef} />
+      <button type="submit">Subscribe</button>
+    </form>
   );
 }`,
   },
   {
-    id: "jsx-outside-render",
-    name: "JSX Outside the Render Method",
-    owner: "nafeesa",
-    category: "React",
-    severity: "low",
-    summary: "Markup is built in helper methods like renderHeader() instead of components.",
-    why: "Splitting one component's markup across helper methods makes it harder to follow, can't be reused elsewhere, and re-creates everything on every render. Small components are clearer and can be optimised.",
-    detection:
-      "In class components, reports methods other than render() that return JSX. In function components, reports inner functions that return JSX.",
-    fix: "Move the helper into its own component and pass what it needs as props.",
-    autoFix: "Extracts the helper into a new component above, turns this.props / this.state reads and outer variables into props, and replaces the calls with the new element.",
-    source: reactSniffer,
-    bad: `import { Component } from "react";
-
-class Dashboard extends Component {
-  renderHeader() {
-    return <h1>{this.props.title}</h1>;
-  }
-
-  render() {
-    return <main>{this.renderHeader()}</main>;
-  }
-}`,
-    good: `import { Component } from "react";
-
-function Header({ title }) {
-  return <h1>{title}</h1>;
-}
-
-class Dashboard extends Component {
-  render() {
-    return (
-      <main>
-        <Header title={this.props.title} />
-      </main>
-    );
-  }
-}`,
-  },
-  {
-    id: "inheritance-instead-of-composition",
-    name: "Inheritance Instead of Composition",
+    id: "state-not-affecting-ui",
+    name: "State That Does Not Affect the UI",
     owner: "nafeesa",
     category: "React",
     severity: "medium",
-    summary: "A component extends another component to reuse its code.",
-    why: "React components are meant to be combined, not subclassed. Inheritance couples the child to the parent's internals, so a change in the base breaks every subclass. React's own docs recommend composition instead.",
-    detection: "Reports class components that extend something other than React.Component or React.PureComponent.",
-    fix: "Share behaviour through props, children or a custom hook, and render the shared piece inside the new component.",
-    autoFix: null,
-    source: reactSniffer,
-    bad: `import { Component } from "react";
-
-class Button extends Component {
-  render() {
-    return <button className="btn">{this.props.label}</button>;
-  }
-}
-
-class DangerButton extends Button {
-  render() {
-    return <button className="btn danger">{this.props.label}</button>;
-  }
-}`,
-    good: `function Button({ label, variant = "default" }) {
-  return <button className={"btn " + variant}>{label}</button>;
-}
-
-function DangerButton({ label }) {
-  return <Button label={label} variant="danger" />;
-}`,
-  },
-
-  // ───────────── Abeera · React ─────────────
-  {
-    id: "direct-dom-manipulation",
-    name: "Direct DOM Manipulation",
-    owner: "abeera",
-    category: "React",
-    severity: "high",
-    summary: "The code changes the page directly instead of letting React render it.",
-    why: "React keeps its own picture of the page. Editing the DOM with getElementById, innerHTML or element.style behind its back means the next render can undo the change or clash with it, and innerHTML can open XSS holes.",
+    summary: "A value is kept in state, but nothing on screen depends on it.",
+    why: "State is for things the component draws. Changing it always renders the component and its children again, even when the result can't be different.",
     detection:
-      "In React code, reports document queries (getElementById, querySelector, ...), DOM-changing calls (appendChild, setAttribute, classList.add, ...) and assignments to innerHTML, textContent, className, style and DOM values.",
-    fix: "Keep what changes in state and render it. Use a ref only for things React can't do, like focusing an input.",
-    autoFix: null,
-    source: reactSniffer,
-    bad: `import { useEffect } from "react";
+      "Finds `useState` values that are only read in event handlers or effects, never while rendering or in a dependency list. The setter has to be called directly, not passed on.",
+    fix: "Keep the value in a ref with `useRef`. Changing `ref.current` doesn't render anything.",
+    autoFix: "Replaces `useState` with `useRef`, reads with `ref.current` and setter calls with assignments.",
+    paper: "reactor",
+    paperName: "State Variable not Affecting UI",
+    bad: `import { useState } from "react";
 
-function Welcome({ user }) {
-  useEffect(() => {
-    document.getElementById("greeting").innerHTML = "Hi " + user.name;
-  }, [user]);
+function SaveButton({ onSave }) {
+  const [clicks, setClicks] = useState(0);
 
-  return <p id="greeting" />;
+  function handleClick() {
+    onSave({ attempt: clicks });
+    setClicks(clicks + 1);
+  }
+
+  return <button onClick={handleClick}>Save</button>;
 }`,
-    good: `function Welcome({ user }) {
-  return <p>Hi {user.name}</p>;
+    good: `import { useRef } from "react";
+
+function SaveButton({ onSave }) {
+  const clicksRef = useRef(0);
+
+  function handleClick() {
+    onSave({ attempt: clicksRef.current });
+    clicksRef.current = clicksRef.current + 1;
+  }
+
+  return <button onClick={handleClick}>Save</button>;
 }`,
   },
   {
-    id: "too-many-props",
-    name: "Too Many Props",
-    owner: "abeera",
+    id: "propless-child-component",
+    name: "Propless Child Component",
+    owner: "nafeesa",
     category: "React",
     severity: "medium",
-    summary: "A component takes (or is given) more props than the limit.",
-    why: "A long prop list usually means the component does several jobs. It's hard to use correctly, every caller has to pass everything, and small changes ripple through many files.",
+    summary: "A child without props renders again whenever its parent does.",
+    why: "React renders all children of a component again when it renders, unless it's told not to. A child without props gets nothing new from its parent, so that work is always wasted.",
     detection:
-      "Counts the distinct props each component reads (destructured, props.x or this.props.x) and the props passed to each component element. The limit is 13, ReactSniffer's empirical threshold.",
-    fix: "Group related props into objects (user, address), or split the component into smaller ones.",
-    autoFix: null,
-    source: reactSniffer,
-    bad: `function ProfileCard({
-  firstName, lastName, email, phone, avatar,
-  street, city, country, zip,
-  company, role, team, manager, joinedAt,
-}) {
+      "Finds components without parameters that are drawn, without props or children, by another component in the file that has props or hooks. Components already wrapped in `memo` are left out.",
+    fix: "Wrap the child in `React.memo`.",
+    autoFix: "Wraps the component in `memo()` and adds the import.",
+    paper: "reactor",
+    paperName: "Propless Child Component",
+    bad: `import { useState } from "react";
+
+function ShippingInfo() {
+  return <p>Orders ship within two working days.</p>;
+}
+
+export default function Checkout() {
+  const [quantity, setQuantity] = useState(1);
   return (
     <section>
-      <h3>{firstName} {lastName}</h3>
-      <p>{email} · {phone}</p>
-      <img src={avatar} alt="" />
-      <p>{street}, {city}, {country} {zip}</p>
-      <p>{role} at {company}, {team} team (manager: {manager}) since {joinedAt}</p>
+      <button onClick={() => setQuantity(quantity + 1)}>Quantity: {quantity}</button>
+      <ShippingInfo />
     </section>
   );
 }`,
-    good: `function ProfileCard({ person, address, job }) {
+    good: `import { useState, memo } from "react";
+
+const ShippingInfo = memo(function ShippingInfo() {
+  return <p>Orders ship within two working days.</p>;
+});
+
+export default function Checkout() {
+  const [quantity, setQuantity] = useState(1);
   return (
     <section>
-      <h3>{person.firstName} {person.lastName}</h3>
-      <ContactLine person={person} />
-      <AddressLine address={address} />
-      <JobLine job={job} />
+      <button onClick={() => setQuantity(quantity + 1)}>Quantity: {quantity}</button>
+      <ShippingInfo />
     </section>
   );
 }`,
   },
   {
-    id: "large-component",
-    name: "Large Component",
-    owner: "abeera",
+    id: "child-with-object-or-array-prop",
+    name: "Child With Object or Array Prop",
+    owner: "nafeesa",
     category: "React",
     severity: "medium",
-    summary: "A component has too many lines or too many methods.",
-    why: "Big components mix data loading, logic and markup. They're hard to read, test and reuse, and every change risks breaking something unrelated.",
+    summary: "A child gets one part of an object or array in state, and renders again when any part changes.",
+    why: "Changing one item means giving React a new array, so the parent renders and all its items with it. In a list of 100 rows, ticking one row draws the other 99 again.",
     detection:
-      "Measures each component's lines (limit 128) and its methods or inner handler functions (limit 4), using ReactSniffer's empirical thresholds.",
-    fix: "Split it into smaller components and move logic into custom hooks or plain functions.",
-    autoFix: null,
-    source: reactSniffer,
+      "Finds components in the file that get `state.part`, `state[index]` or an item of `state.map()` as a prop. When another prop is new on every render (like an object or text between the tags) `memo` can't help, so those are left out.",
+    fix: "Wrap the child in `React.memo`, so React compares its props first.",
+    autoFix: "Wraps the component in `memo()` and adds the import.",
+    paper: "reactor",
+    paperName: "Child Component with Object or Array Element Prop",
     bad: `import { useState } from "react";
 
-function TodoPage() {
-  const [todos, setTodos] = useState([]);
-  const [text, setText] = useState("");
+function ScoreRow({ player }) {
+  return <li>{player.name}: {player.score}</li>;
+}
 
-  function addTodo() {
-    setTodos([...todos, { text, done: false }]);
-    setText("");
-  }
-  function toggleTodo(index) {
-    setTodos(todos.map((t, i) => (i === index ? { ...t, done: !t.done } : t)));
-  }
-  function removeTodo(index) {
-    setTodos(todos.filter((_, i) => i !== index));
-  }
-  function clearDone() {
-    setTodos(todos.filter((t) => !t.done));
-  }
-  function markAll() {
-    setTodos(todos.map((t) => ({ ...t, done: true })));
-  }
-
+export default function Scoreboard({ initialPlayers }) {
+  const [players, setPlayers] = useState(initialPlayers);
+  const addPlayer = () => setPlayers([...players, { id: players.length, name: "New player", score: 0 }]);
   return (
-    <TodoView
-      todos={todos}
-      text={text}
-      onText={setText}
-      onAdd={addTodo}
-      onToggle={toggleTodo}
-      onRemove={removeTodo}
-      onClearDone={clearDone}
-      onMarkAll={markAll}
-    />
+    <div>
+      <ul>
+        {players.map((player) => <ScoreRow key={player.id} player={player} />)}
+      </ul>
+      <button onClick={addPlayer}>Add player</button>
+    </div>
   );
 }`,
-    good: `function TodoPage() {
-  const { todos, actions } = useTodos();
-  return <TodoView todos={todos} actions={actions} />;
+    good: `import { useState, memo } from "react";
+
+const ScoreRow = memo(function ScoreRow({ player }) {
+  return <li>{player.name}: {player.score}</li>;
+});
+
+export default function Scoreboard({ initialPlayers }) {
+  const [players, setPlayers] = useState(initialPlayers);
+  const addPlayer = () => setPlayers([...players, { id: players.length, name: "New player", score: 0 }]);
+  return (
+    <div>
+      <ul>
+        {players.map((player) => <ScoreRow key={player.id} player={player} />)}
+      </ul>
+      <button onClick={addPlayer}>Add player</button>
+    </div>
+  );
 }`,
   },
   {
-    id: "large-file",
-    name: "Large File",
-    owner: "abeera",
-    category: "React",
-    severity: "low",
-    summary: "A file has too many lines, components or imports.",
-    why: "Files with several components and hundreds of lines are hard to navigate, cause merge conflicts and hide what each part depends on.",
-    detection:
-      "Counts the file's lines (limit 218), components (limit 2) and imported names (limit 20), using ReactSniffer's empirical thresholds.",
-    fix: "Give each component its own file and move shared helpers into separate modules.",
-    autoFix: null,
-    source: reactSniffer,
-    bad: `export function Header() {
-  return <header>Shop</header>;
-}
-
-export function ProductList({ products }) {
-  return <ul>{products.map((p) => <li key={p.id}>{p.name}</li>)}</ul>;
-}
-
-export function Footer() {
-  return <footer>© 2026</footer>;
-}`,
-    good: `// Header.jsx
-export function Header() {
-  return <header>Shop</header>;
-}`,
-  },
-  {
-    id: "multiple-booleans-for-state",
-    name: "Multiple Booleans for State",
-    owner: "abeera",
+    id: "child-with-function-prop",
+    name: "Child With Function Prop",
+    owner: "nafeesa",
     category: "React",
     severity: "medium",
-    summary: "Several boolean flags together describe one state (isLoading, isError, isSuccess).",
-    why: "Separate flags can contradict each other: nothing stops isLoading and isError from both being true. A single status value can only be one thing at a time, which removes a whole class of bugs.",
-    detection: "Counts boolean useState values in each function component (and boolean fields in class state) and reports more than 2.",
-    fix: "Replace the flags with one status value, like \"idle\" | \"loading\" | \"error\" | \"success\".",
-    autoFix: "Replaces the flags with one status state, rewrites the reads as status === \"...\" checks and the setters as setStatus(\"...\") (it assumes only one flag is true at a time).",
-    source: "ReactSniffer 2 (Nunes, 2023); React docs, “Choosing the State Structure”",
+    summary: "A child gets a function that the parent creates again on every render.",
+    why: "Two functions with the same code are still two different values. The child sees a changed prop each time, so it renders again even when it's wrapped in `memo`.",
+    detection:
+      "Finds components in the file that get a function made in their parent, or a state setter. Functions that depend on values `useCallback` can't keep, and functions made inside a list, are left out.",
+    fix: "Wrap the function in `useCallback` with the values it uses, and the child in `React.memo`.",
+    autoFix: "Adds `useCallback` with its dependency list, and `memo` around the child. Functions written in the JSX get a name first.",
+    paper: "reactor",
+    paperName: "Child Component with Function Prop",
     bad: `import { useState } from "react";
 
-function SaveButton({ onSave }) {
-  const [isSaving, setIsSaving] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-  const [isFailed, setIsFailed] = useState(false);
+function ResetButton({ onReset }) {
+  return <button onClick={onReset}>Reset</button>;
+}
 
-  async function save() {
-    setIsSaving(true);
-    try {
-      await onSave();
-      setIsSaved(true);
-    } catch {
-      setIsFailed(true);
-    }
-    setIsSaving(false);
-  }
-
+export default function Counter({ start }) {
+  const [count, setCount] = useState(start);
+  const handleReset = () => setCount(start);
   return (
-    <button onClick={save} disabled={isSaving}>
-      {isSaved ? "Saved" : isFailed ? "Retry" : "Save"}
-    </button>
+    <div>
+      <button onClick={() => setCount(count + 1)}>{count}</button>
+      <ResetButton onReset={handleReset} />
+    </div>
   );
 }`,
-    good: `import { useState } from "react";
+    good: `import { useState, memo, useCallback } from "react";
 
-function SaveButton({ onSave }) {
-  const [status, setStatus] = useState("idle");
+const ResetButton = memo(function ResetButton({ onReset }) {
+  return <button onClick={onReset}>Reset</button>;
+});
 
-  async function save() {
-    setStatus("saving");
-    try {
-      await onSave();
-      setStatus("saved");
-    } catch {
-      setStatus("failed");
-    }
-  }
-
-  const label = { saved: "Saved", failed: "Retry" }[status] ?? "Save";
-  return <button onClick={save} disabled={status === "saving"}>{label}</button>;
+export default function Counter({ start }) {
+  const [count, setCount] = useState(start);
+  const handleReset = useCallback(() => setCount(start), [start]);
+  return (
+    <div>
+      <button onClick={() => setCount(count + 1)}>{count}</button>
+      <ResetButton onReset={handleReset} />
+    </div>
+  );
 }`,
   },
 
-  // ───────────── Muhammad Daniyal Aslam · JavaScript ─────────────
+  // ───────────── Abeera · Security ─────────────
   {
-    id: "use-of-eval",
-    name: "Use of eval()",
-    owner: "daniyal",
-    category: "JavaScript",
+    id: "hard-coded-sensitive-information",
+    name: "Hard-coded Sensitive Information",
+    owner: "abeera",
+    category: "Security",
     severity: "high",
-    summary: "Code runs a string as JavaScript with eval(), new Function() or a string timer.",
-    why: "eval runs whatever text it gets, so any outside input in it is a code-injection hole. It's also slow, because the engine can't optimise code it hasn't seen.",
+    summary: "A password, key or token is written in the code.",
+    why: "Everyone who can read the code can use it, and it stays in the Git history after it's removed. Bots search public repositories for exactly this.",
     detection:
-      "Reports calls to the global eval (including window.eval), execScript, new Function() / Function(), and setTimeout / setInterval called with a string.",
-    fix: "Use JSON.parse for data, normal functions for code, and pass functions (not strings) to timers.",
-    autoFix: "Inlines eval of fixed code, swaps eval-based JSON parsing for JSON.parse, turns new Function(...) into a real function and string timers into arrow functions.",
-    source: "ESLint no-eval, no-implied-eval, no-new-func; MDN “Never use eval()!”",
-    bad: `const settingsText = '{"theme":"dark"}';
-const settings = eval("(" + settingsText + ")");
-setTimeout("console.log('saved')", 500);`,
-    good: `const settingsText = '{"theme":"dark"}';
-const settings = JSON.parse(settingsText);
-setTimeout(() => console.log("saved"), 500);`,
+      "Looks for text given to names like `password`, `secret`, `apiKey` or `token`, for addresses with a user name and password in them, and for keys with a known format (AWS, Stripe, GitHub, Google and others). Labels, messages and placeholder words are left out.",
+    fix: "Keep the value in an environment variable or a separate configuration file.",
+    autoFix: "Replaces the text with `process.env.NAME`, named after what it's for (or `import.meta.env` in Vite projects).",
+    paper: "security",
+    paperName: "Hard-coded Sensitive Information",
+    bad: `const dbConfig = {
+  host: "localhost",
+  user: "shop_admin",
+  password: "Winter#2024",
+};
+
+const stripe = createStripe({ apiKey: "live_9f2c71b0aa34" });`,
+    good: `const dbConfig = {
+  host: "localhost",
+  user: "shop_admin",
+  password: process.env.DB_PASSWORD,
+};
+
+const stripe = createStripe({ apiKey: process.env.STRIPE_API_KEY });`,
   },
   {
-    id: "loose-equality",
-    name: "Loose Equality",
-    owner: "daniyal",
-    category: "JavaScript",
-    severity: "medium",
-    summary: "== or != is used, which converts types before comparing.",
-    why: "Loose equality has surprising rules: 0 == \"\" and \"1\" == 1 are true, and null == undefined. Bugs from these conversions are hard to spot in review.",
-    detection: "Reports every == and != comparison.",
-    fix: "Use === and !==. To check for both null and undefined, say so explicitly.",
-    autoFix: "Changes == to === and != to !==. For x == null it writes x === null || x === undefined so the meaning stays the same.",
-    source: "ESLint eqeqeq",
-    bad: `function isEmpty(value) {
-  return value == "" || value == null;
-}`,
-    good: `function isEmpty(value) {
-  return value === "" || value === null || value === undefined;
-}`,
-  },
-  {
-    id: "undeclared-variable",
-    name: "Undeclared Variable",
-    owner: "daniyal",
-    category: "JavaScript",
+    id: "insecure-dom-manipulation",
+    name: "Insecure DOM Manipulation",
+    owner: "abeera",
+    category: "Security",
     severity: "high",
-    summary: "A variable is used or assigned without ever being declared.",
-    why: "Assigning to an undeclared name silently creates a global variable (or throws in strict mode); reading one throws a ReferenceError. Both are often typos.",
+    summary: "A value is put in the page as HTML, with `innerHTML` or `document.write()`.",
+    why: "If the value comes from a user and contains a script, the browser runs it for everyone who opens the page. This is cross-site scripting (XSS), one of the most common ways websites are attacked.",
     detection:
-      "Uses Babel's scope analysis to find names with no declaration in any enclosing scope, ignoring standard browser, Node.js and test-runner globals and TypeScript types.",
-    fix: "Declare the variable with const or let in the right scope, or fix the typo.",
-    autoFix: "Adds let where the variable is first assigned (or at the top of the file when it's shared), or corrects a misspelled name to the closest declared one.",
-    source: "ESLint no-undef",
-    bad: `function countVisits() {
-  visits = 0;
-  visits++;
-  return visits;
+      "Reports `innerHTML`, `outerHTML`, `insertAdjacentHTML()`, `document.write()` and React's `dangerouslySetInnerHTML` when they get a value that isn't fixed text. It follows variables, lists and helper functions to see which values end up in the HTML. Values that go through a sanitize or escape function are left out.",
+    fix: "Use `textContent` for text, and escape or clean values that have to go in HTML.",
+    autoFix: "Uses `textContent`, `append()`, `replaceWith()` or `insertAdjacentText()` for plain values. In HTML with tags of its own, it wraps each value in an `escapeHtml()` function and adds that function. A value that is HTML itself is cleaned with DOMPurify.",
+    paper: "security",
+    paperName: "Insecure DOM Manipulation",
+    bad: `function showGreeting(user) {
+  document.querySelector("#name").innerHTML = user.name;
+}
+
+function showComment(list, comment) {
+  list.insertAdjacentHTML("beforeend", \`<li><b>\${comment.author}</b> \${comment.text}</li>\`);
 }`,
-    good: `function countVisits() {
-  let visits = 0;
-  visits++;
-  return visits;
+    good: `function showGreeting(user) {
+  document.querySelector("#name").textContent = user.name;
+}
+
+function showComment(list, comment) {
+  list.insertAdjacentHTML("beforeend", \`<li><b>\${escapeHtml(comment.author)}</b> \${escapeHtml(comment.text)}</li>\`);
+}
+
+/** Makes text safe to put inside HTML. */
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => \`&#\${char.charCodeAt(0)};\`);
 }`,
   },
   {
-    id: "use-before-define",
-    name: "Use Before Define",
-    owner: "daniyal",
-    category: "JavaScript",
+    id: "unverified-cross-origin-communication",
+    name: "Unverified Cross-Origin Communication",
+    owner: "abeera",
+    category: "Security",
+    severity: "high",
+    summary: "A window message is sent to any site, or accepted from any site.",
+    why: "With `\"*\"` as the target, whatever page is open in the other window can read the message. And a listener that doesn't check the sender follows orders from any page that has a link to this window.",
+    detection:
+      "Reports `postMessage()` with `\"*\"` as the target origin, and message listeners on window that never look at the origin or source of the event.",
+    fix: "Name the receiving site when sending, and check `event.origin` when receiving.",
+    autoFix: "Replaces `\"*\"` with the site that was opened, the sender's origin or your own origin, and adds an origin check at the top of the listener.",
+    paper: "security",
+    paperName: "Unverified Cross-Origin Communications",
+    bad: `const popup = window.open("https://pay.example.com/checkout");
+
+function sendOrder(order) {
+  popup.postMessage(order, "*");
+}
+
+window.addEventListener("message", (event) => {
+  updateOrder(event.data);
+});`,
+    good: `const popup = window.open("https://pay.example.com/checkout");
+
+function sendOrder(order) {
+  popup.postMessage(order, "https://pay.example.com");
+}
+
+window.addEventListener("message", (event) => {
+  if (event.origin !== window.location.origin) return;
+  updateOrder(event.data);
+});`,
+  },
+  {
+    id: "unprotected-cookies",
+    name: "Unprotected Cookies",
+    owner: "abeera",
+    category: "Security",
     severity: "medium",
-    summary: "A variable or function is used above the line that declares it.",
-    why: "With let and const this crashes (the temporal dead zone); with var it's silently undefined; with functions it works only because of hoisting. In every case the code reads out of order.",
+    summary: "A cookie is set without the `Secure` flag.",
+    why: "Without the flag the browser also sends the cookie over plain HTTP. Someone on the same Wi-Fi can then read it, and with a session cookie they are logged in as that user.",
     detection:
-      "For every declaration, reports uses that come earlier in the same function. Uses inside nested functions are allowed, since they usually run later.",
-    fix: "Move the declaration above its first use.",
-    autoFix: "Moves the declaration above the statement that first uses it, when everything it depends on is already defined there.",
-    source: "ESLint no-use-before-define",
-    bad: `const total = price * quantity;
-const price = 250;
-const quantity = 3;`,
-    good: `const price = 250;
-const quantity = 3;
-const total = price * quantity;`,
+      "Checks `document.cookie`, Set-Cookie headers, Express cookies and sessions, js-cookie and Next.js cookies. Deleting a cookie is left out, and so are options that come from somewhere the tool can't see.",
+    fix: "Set the `secure` attribute to true.",
+    autoFix: "Adds `Secure` to the cookie text, or `secure: true` to the options.",
+    paper: "security",
+    paperName: "Unprotected Cookies",
+    bad: `function rememberTheme(theme) {
+  document.cookie = \`theme=\${theme}; path=/; max-age=31536000\`;
+}
+
+function startSession(res, sessionId) {
+  res.cookie("sid", sessionId, { httpOnly: true });
+}`,
+    good: `function rememberTheme(theme) {
+  document.cookie = \`theme=\${theme}; path=/; max-age=31536000; Secure\`;
+}
+
+function startSession(res, sessionId) {
+  res.cookie("sid", sessionId, { httpOnly: true, secure: true });
+}`,
   },
   {
-    id: "missing-curly-braces",
-    name: "Missing Curly Braces",
+    id: "logging-sensitive-information",
+    name: "Logging Sensitive Information",
+    owner: "abeera",
+    category: "Security",
+    severity: "high",
+    summary: "A password, token or card number is written to the log.",
+    why: "Logs are copied to other services, kept for months and read by many people. A password in a log is a password that has leaked, however well the database is protected.",
+    detection:
+      "Looks at what goes into console and logger calls, also inside templates, objects and `JSON.stringify()`, for names like `password`, `token`, `secret` or `cardNumber`. Things that don't show the value, like `password.length` or `hash(password)`, are left out.",
+    fix: "Mask or encrypt the value, or leave it out of the log.",
+    autoFix: "Replaces the value with `****`, and keeps the rest of the message.",
+    paper: "security",
+    paperName: "Logging Sensitive Information",
+    bad: `function login(email, password) {
+  console.log("Login attempt", { email, password });
+  const token = createToken(email);
+  console.log(\`New token for \${email}: \${token}\`);
+  return token;
+}`,
+    good: `function login(email, password) {
+  console.log("Login attempt", { email, password: "****" });
+  const token = createToken(email);
+  console.log(\`New token for \${email}: ****\`);
+  return token;
+}`,
+  },
+
+  // ───────────── Muhammad Daniyal Aslam · Async and Security ─────────────
+  {
+    id: "reaction-returns-promise",
+    name: "Reaction Returns a Promise",
     owner: "daniyal",
-    category: "JavaScript",
+    category: "Async",
     severity: "low",
-    summary: "An if, else, for or while body has no curly braces.",
-    why: "Without braces only the next statement is guarded. Adding a second line later looks guarded but isn't, which caused real bugs such as Apple's “goto fail”.",
-    detection: "Reports if, else, for, for...in, for...of, while and do...while bodies that aren't blocks.",
-    fix: "Always wrap the body in { }.",
-    autoFix: "Wraps the body in curly braces, keeping it on the same line or putting it on its own lines to match the code.",
-    source: "ESLint curly",
-    bad: `function notify(user) {
-  if (!user.email)
-    return;
-  for (const channel of user.channels) send(channel);
+    summary: "A `.then()` or `.catch()` callback returns `Promise.resolve()` or `Promise.reject()`.",
+    why: "Whatever a callback returns is wrapped in a promise anyway. Wrapping it by hand creates one more promise and one more step before the next `.then()` runs.",
+    detection:
+      "Looks at everything a `.then()` or `.catch()` callback returns, also in conditions. `Promise.reject()` in a try block is left out, because a `throw` there would end up in its own catch.",
+    fix: "Return the value itself, and throw the error.",
+    autoFix: "Replaces `Promise.resolve(value)` with `value`, and `Promise.reject(error)` with `throw error`.",
+    paper: "drasync",
+    paperName: "reactionReturnsPromise",
+    bad: `function loadOrders(api) {
+  return api
+    .get("/orders")
+    .then((response) => {
+      if (!response.ok) return Promise.reject(new Error("Could not load the orders"));
+      return Promise.resolve(response.data);
+    });
 }`,
-    good: `function notify(user) {
-  if (!user.email) {
-    return;
-  }
-  for (const channel of user.channels) {
-    send(channel);
-  }
+    good: `function loadOrders(api) {
+  return api
+    .get("/orders")
+    .then((response) => {
+      if (!response.ok) throw new Error("Could not load the orders");
+      return response.data;
+    });
 }`,
+  },
+  {
+    id: "custom-promisification",
+    name: "Custom Promisification",
+    owner: "daniyal",
+    category: "Async",
+    severity: "medium",
+    summary: "A callback function is turned into a promise by hand.",
+    why: "It's the same eight lines every time, and it's easy to forget the `reject` or to keep running after an error. Node.js has a tested function for it.",
+    detection:
+      "Finds `new Promise(...)` around a call with an error-first callback that rejects with the error and resolves with the result. Functions that work differently with promisify (like exec) are left out, and so is code for the browser.",
+    fix: "Use `util.promisify()` from Node.js.",
+    autoFix: "Replaces the constructor with `promisify(fn)(...)`, and adds the import. Extra steps in the callback move to a `.then()`.",
+    paper: "drasync",
+    paperName: "customPromisification",
+    bad: `import fs from "node:fs";
+
+function readConfig(path) {
+  return new Promise((resolve, reject) => {
+    fs.readFile(path, "utf8", (error, text) => {
+      if (error) return reject(error);
+      resolve(JSON.parse(text));
+    });
+  });
+}`,
+    good: `import { promisify } from "node:util";
+import fs from "node:fs";
+
+function readConfig(path) {
+  return promisify(fs.readFile)(path, "utf8").then((text) => JSON.parse(text));
+}`,
+  },
+  {
+    id: "explicit-promise-constructor",
+    name: "Explicit Promise Constructor",
+    owner: "daniyal",
+    category: "Async",
+    severity: "medium",
+    summary: "A new Promise is wrapped around code that already gives a promise.",
+    why: "The extra promise only repeats what the inner one says. If one `reject` is forgotten, an error disappears and the caller waits forever.",
+    detection:
+      "Finds `new Promise(...)` that is resolved and rejected from the `.then()` and `.catch()` of another promise, or from an async function.",
+    fix: "Return the inner promise.",
+    autoFix: "Removes the constructor and returns the promise chain. Callbacks that change the value stay, with `return` and `throw`.",
+    paper: "drasync",
+    paperName: "explicitPromiseConstructor",
+    bad: `function loadCart(userId) {
+  return new Promise((resolve, reject) => {
+    fetch("/api/carts/" + userId)
+      .then((response) => resolve(response.json()))
+      .catch((error) => reject(error));
+  });
+}`,
+    good: `function loadCart(userId) {
+  return fetch("/api/carts/" + userId)
+    .then((response) => response.json());
+}`,
+  },
+  {
+    id: "json-injection",
+    name: "JSON Injection",
+    owner: "daniyal",
+    category: "Security",
+    severity: "high",
+    summary: "JSON is put together from pieces of text, or read with `eval()`.",
+    why: "A quote in a user name is enough to add fields to the data, like `\"admin\": true`. And `eval()` doesn't read data, it runs it: code in the text runs with all the rights of the page.",
+    detection:
+      "Puts the pieces of a text back together and checks if they form a JSON object with values in it. Also reports `eval()` and `new Function()` used to read JSON.",
+    fix: "Write JSON with `JSON.stringify()` and read it with `JSON.parse()`.",
+    autoFix: "Rebuilds the text as an object inside `JSON.stringify()`, and replaces `eval()` with `JSON.parse()`.",
+    paper: "security",
+    paperName: "JSON Injection",
+    bad: `function saveProfile(user) {
+  const body = '{"name": "' + user.name + '", "age": ' + user.age + "}";
+  return send("/api/profile", body);
+}
+
+function readReply(reply) {
+  return eval("(" + reply + ")");
+}`,
+    good: `function saveProfile(user) {
+  const body = JSON.stringify({ name: user.name, age: user.age });
+  return send("/api/profile", body);
+}
+
+function readReply(reply) {
+  return JSON.parse(reply);
+}`,
+  },
+  {
+    id: "weak-cryptography",
+    name: "Use of Weak Cryptography",
+    owner: "daniyal",
+    category: "Security",
+    severity: "high",
+    summary: "The code uses an algorithm that can be broken, like MD5, SHA-1 or DES.",
+    why: "Two files with the same MD5 or SHA-1 can be made on purpose, and DES keys can be guessed in a day. Data that looks protected isn't.",
+    detection:
+      "Checks the names given to Node's crypto functions, the browser's `crypto.subtle` and CryptoJS, the md5 and sha1 packages, and the length of RSA keys. Ciphers without an IV (such as AES in ECB mode) are left out: replacing them would change the format of the stored data.",
+    fix: "Use SHA-256 for hashes, AES-128 for encryption and RSA keys of at least 2048 bits.",
+    autoFix: "Changes the algorithm to SHA-256 or AES-128, the RSA key to 2048 bits, and replaces the md5 and sha1 packages with Node's `createHash()`.",
+    paper: "security",
+    paperName: "Use of Weak Cryptography",
+    bad: `import { createHash, generateKeyPairSync } from "node:crypto";
+
+export function fingerprint(file) {
+  return createHash("md5").update(file).digest("hex");
+}
+
+export const keys = generateKeyPairSync("rsa", { modulusLength: 1024 });`,
+    good: `import { createHash, generateKeyPairSync } from "node:crypto";
+
+export function fingerprint(file) {
+  return createHash("sha256").update(file).digest("hex");
+}
+
+export const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });`,
   },
 ];
 

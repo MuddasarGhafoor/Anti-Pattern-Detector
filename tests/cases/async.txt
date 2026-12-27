@@ -1,0 +1,269 @@
+=== chained caller keeps promise
+async function getName(user) {
+  if (!user) throw new Error("none");
+  return user.name;
+}
+getName(u).then(show);
+--- async-function-no-await
+function getName(user) {
+  if (!user) return Promise.reject(new Error("none"));
+  return Promise.resolve(user.name);
+}
+getName(u).then(show);
+
+=== arrow async object
+const load = async () => ({ a: 1 });
+load().then(use);
+--- async-function-no-await
+const load = () => Promise.resolve({ a: 1 });
+load().then(use);
+
+=== arrow async object, not chained
+const load = async () => ({ a: 1 });
+--- async-function-no-await
+const load = () => ({ a: 1 });
+
+=== class method async
+class A { async run(x) { return x + 1; } static async go() {} }
+--- async-function-no-await async-function-no-await
+class A { run(x) { return x + 1; } static go() {} }
+
+=== ts promise type
+async function getAge(u: User): Promise<number> { return u.age * 2; }
+--- async-function-no-await
+function getAge(u: User): number { return u.age * 2; }
+
+=== ts unknown call
+async function getAge(u: User): Promise<number> { return compute(u); }
+--- async-function-no-await
+function getAge(u: User): Promise<number> { return Promise.resolve(compute(u)); }
+
+=== effect
+useEffect(() => { (async () => { run(); })(); }, []);
+--- async-function-no-await
+useEffect(() => { (() => { run(); })(); }, []);
+
+=== callback
+items.forEach(async (item) => { log(item); });
+--- async-function-no-await
+items.forEach((item) => { log(item); });
+
+=== try awaited return
+async function f() { try { return await g(); } catch { return 1; } }
+--- nothing
+
+=== finally
+async function f() { try { const a = await b(); } catch (e) { return await c(); } finally { d(); } }
+--- nothing
+
+=== catch no finally
+async function f() { try { await b(); } catch (e) { return await c(); } }
+--- async-function-awaited-return
+async function f() { try { await b(); } catch (e) { return c(); } }
+
+=== loop: only awaits
+async function f(files) {
+  for (const file of files) {
+    await upload(file);
+  }
+}
+--- loop-over-array-with-await
+async function f(files) {
+  await Promise.all(files.map((file) => upload(file)));
+}
+
+=== loop: no braces
+async function f(files) {
+  for (const file of files) await upload(file);
+}
+--- loop-over-array-with-await
+async function f(files) {
+  await Promise.all(files.map((file) => upload(file)));
+}
+
+=== loop: dependent
+async function f(files) {
+  let last;
+  for (const file of files) { last = await upload(file, last); }
+  return last;
+}
+--- nothing
+
+=== loop: break
+async function f(files) {
+  for (const file of files) { if (await bad(file)) break; }
+}
+--- nothing
+
+=== loop: continue
+async function f(files) {
+  for (const file of files) {
+    if (!file.ok) continue;
+    const r = await upload(file);
+    console.log(r);
+  }
+}
+--- loop-over-array-with-await
+async function f(files) {
+  await Promise.all(files.map(async (file) => {
+    if (!file.ok) return;
+    const r = await upload(file);
+    console.log(r);
+  }));
+}
+
+=== loop: counter
+async function f(files) {
+  const out = [];
+  for (let i = 0; i < files.length; i++) {
+    const res = await upload(files[i], i);
+    out.push(res.url);
+  }
+  return out;
+}
+--- loop-over-array-with-await
+async function f(files) {
+  const out = await Promise.all(files.map(async (file, i) => {
+    const res = await upload(file, i);
+    return res.url;
+  }));
+  return out;
+}
+
+=== loop: counter alias
+async function f(files) {
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    await upload(file);
+    console.log("done", file.name);
+  }
+}
+--- loop-over-array-with-await
+async function f(files) {
+  await Promise.all(files.map(async (file) => {
+    await upload(file);
+    console.log("done", file.name);
+  }));
+}
+
+=== loop: counter write
+async function f(files) {
+  for (let i = 0; i < files.length; i++) {
+    files[i] = await upload(files[i]);
+  }
+}
+--- nothing
+
+=== loop: for in
+async function f(map) {
+  const sizes = {};
+  for (const key in map) {
+    sizes[key] = await size(map[key]);
+  }
+  return sizes;
+}
+--- loop-over-array-with-await
+async function f(map) {
+  const sizes = {};
+  await Promise.all(Object.keys(map).map(async (key) => {
+    sizes[key] = await size(map[key]);
+  }));
+  return sizes;
+}
+
+=== loop: set
+async function f(list) {
+  const set = new Set(list);
+  for (const x of set) await run(x);
+}
+--- loop-over-array-with-await
+async function f(list) {
+  const set = new Set(list);
+  await Promise.all([...set].map((x) => run(x)));
+}
+
+=== loop: sleep
+async function f(list) {
+  for (const x of list) { await run(x); await sleep(100); }
+}
+--- nothing
+
+=== loop: push with filter
+async function f(list) {
+  const out = [];
+  for (const x of list) { const r = await run(x); if (r) out.push(r); }
+}
+--- nothing
+
+=== push outer existing
+async function f(list, out) {
+  out.push("a");
+  for (const x of list) { out.push(await run(x)); }
+}
+--- loop-over-array-with-await
+async function f(list, out) {
+  out.push("a");
+  out.push(...(await Promise.all(list.map((x) => run(x)))));
+}
+
+=== loop: closure mutation
+async function f(list) {
+  let n = 0;
+  for (const x of list) { await run(x); n++; }
+}
+--- nothing
+
+=== loop: entries object
+async function f(o) {
+  for (const [k, v] of Object.entries(o)) { await save(k, v); }
+}
+--- loop-over-array-with-await
+async function f(o) {
+  await Promise.all(Object.entries(o).map(([k, v]) => save(k, v)));
+}
+
+=== loop: reads own array
+async function f(list) {
+  const out = [];
+  for (const x of list) { out.push(await run(x, out.length)); }
+}
+--- nothing
+
+=== loop: with nested loop
+async function f(rows) {
+  for (const row of rows) {
+    for (const cell of row.cells) {
+      await save(cell);
+    }
+  }
+}
+--- loop-over-array-with-await loop-over-array-with-await
+async function f(rows) {
+  await Promise.all(rows.map(async (row) => {
+    await Promise.all(row.cells.map((cell) => save(cell)));
+  }));
+}
+
+=== loop: top level
+for (const f of files) {
+  await go(f);
+}
+--- loop-over-array-with-await
+await Promise.all(files.map((f) => go(f)));
+
+=== loop: this
+class A { async go() { for (const f of this.files) { this.count += await run(f); } } }
+--- nothing
+
+=== loop: awaiting nested fn
+async function f(files) { for (const file of files) { jobs.push(async () => { await up(file); }); } await x; }
+--- nothing
+
+=== filelist
+async function f(event) { for (const file of event.target.files) await up(file); for (const c of box.querySelectorAll("a")) { await go(c); } }
+--- loop-over-array-with-await loop-over-array-with-await
+async function f(event) { await Promise.all([...event.target.files].map((file) => up(file))); await Promise.all([...box.querySelectorAll("a")].map((c) => go(c))); }
+
+=== page
+async function f(urls) { for (const url of urls) { await page.goto(url); } }
+--- nothing

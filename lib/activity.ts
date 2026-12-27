@@ -33,7 +33,7 @@ export type ActivityEvent = Snapshot & {
   /** Edits merged into one event: when the first of them happened. */
   since?: number;
   kind: ActivityKind;
-  /** "Pasted code", "Fixed: Loose Equality", "Edited the code". */
+  /** "Pasted code", "Fixed: Unprotected Cookies", "Edited the code". */
   label: string;
   ruleId?: AntiPatternId;
   /** Fixes: how many findings went away. */

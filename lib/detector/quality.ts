@@ -36,10 +36,6 @@ export type QualitySummary = {
   byMember: Record<MemberId, number>;
   /** Every anti-pattern, with how often it was found (0 included). */
   byPattern: Record<AntiPatternId, number>;
-  /** Findings that "Fix all" can fix (guess fixes are left out, like in the detector). */
-  autoFixable: number;
-  /** Findings with a step-by-step guide. */
-  guided: number;
   checks: {
     /** Anti-patterns turned on in the settings. */
     enabled: number;
@@ -74,8 +70,6 @@ export function summarize(result: Extract<AnalysisResult, { ok: true }>, setting
     bySeverity,
     byMember,
     byPattern,
-    autoFixable: result.findings.filter((finding) => finding.fix && !finding.fix.guess).length,
-    guided: result.findings.filter((finding) => finding.guide).length,
     checks: { enabled: enabled.length, ran: ran.length, passed: ran.filter((rule) => !found.has(rule.id)).length },
   };
 }

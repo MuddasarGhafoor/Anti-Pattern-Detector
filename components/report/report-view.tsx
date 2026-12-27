@@ -10,7 +10,6 @@ import {
   FolderOpen,
   HardDrive,
   Keyboard,
-  ListChecks,
   Minus,
   Pencil,
   Printer,
@@ -43,8 +42,9 @@ import {
 import { fixedAutomatically, readSession, type ActivityEvent, type ActivitySession, type ShareSource } from "@/lib/activity";
 import { analyze } from "@/lib/detector/analyze";
 import { gradeFloors, percent, severityWeight, summarize, type QualitySummary } from "@/lib/detector/quality";
-import { buildQualityReport } from "@/lib/detector/report";
+import { buildQualityReport, plainMessage } from "@/lib/detector/report";
 import { normalizeSettings } from "@/lib/detector/settings";
+import { canFix } from "@/lib/edition";
 import { readJSON, storageKeys } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
@@ -147,8 +147,8 @@ function EmptyReport() {
       </div>
       <h1 className="mt-4 text-xl font-semibold">No code to report on yet</h1>
       <p className="mt-2 text-sm text-pretty text-muted-foreground">
-        Paste or upload code in the detector. The report then shows its quality score, what changed since you shared it, and
-        when the automatic fixes ran.
+        Paste or upload code in the detector. The report then shows its quality score and what changed since you shared it
+        {canFix && ", with every automatic fix"}.
       </p>
       <Link href="/detector" className={cn(buttonVariants(), "mt-6")}>
         Open the detector
@@ -166,7 +166,7 @@ export function ReportView() {
   // Stay in step with the detector when it's open in another tab.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key.startsWith("apd-")) setSaved(loadSaved());
+      if (event.key === null || event.key.startsWith("apd2-")) setSaved(loadSaved());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -276,7 +276,7 @@ export function ReportView() {
       ) : (
         <>
           {/* The headline numbers */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={cn("grid gap-4", canFix ? "sm:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}>
             <StatTile
               label="Quality score"
               value={summary.score}
@@ -304,6 +304,7 @@ export function ReportView() {
                 `${summary.bySeverity.high} high, ${summary.bySeverity.medium} medium, ${summary.bySeverity.low} low`
               )}
             </StatTile>
+            {canFix && (
             <StatTile label="Fixed automatically" value={autoFixed}>
               {!session
                 ? "Counted from the next time you share code."
@@ -313,6 +314,7 @@ export function ReportView() {
                       shared?.findings ? `, ${percent(autoFixed, shared.findings)}% of the findings when shared` : ""
                     }`}
             </StatTile>
+            )}
             <StatTile label="Checks passed" value={summary.checks.passed} suffix={`of ${summary.checks.ran}`}>
               {percent(summary.checks.passed, summary.checks.ran)}% of the checks that ran found nothing
               {summary.checks.ran < summary.checks.enabled && `; ${summary.checks.enabled - summary.checks.ran} React checks skipped (no React here)`}
@@ -346,7 +348,7 @@ export function ReportView() {
           </div>
           <div className="p-5">
             <DataTable
-              head={["Line", "Anti-pattern", "Member", "Severity", "How to fix"]}
+              head={["Line", "Anti-pattern", "Member", "Severity", ...(canFix ? ["Automatic fix"] : [])]}
               numeric={[0]}
               rows={now.findings.map((finding) => {
                 const pattern = antiPatternById[finding.ruleId];
@@ -357,17 +359,7 @@ export function ReportView() {
                   </Link>,
                   memberById[pattern.owner].name,
                   <SeverityLabel key="severity" severity={pattern.severity} />,
-                  finding.fix ? (
-                    <span key="how" className="inline-flex items-center gap-1.5">
-                      <WandSparkles className="size-3.5 text-muted-foreground" /> Auto-fix
-                    </span>
-                  ) : finding.guide ? (
-                    <span key="how" className="inline-flex items-center gap-1.5">
-                      <ListChecks className="size-3.5 text-muted-foreground" /> Guide
-                    </span>
-                  ) : (
-                    "By hand"
-                  ),
+                  ...(finding.fix ? [plainMessage(finding.fix.label)] : []),
                 ];
               })}
             />
@@ -397,7 +389,7 @@ function SeverityCard({ summary, shared }: Compare) {
   return (
     <ChartCard
       title="Findings by severity"
-      description="High: likely bugs. Medium: hurts maintenance. Low: style and readability."
+      description="High: security holes and slow loops. Medium: wasted work and smaller risks. Low: a small extra step."
       table={
         <DataTable
           head={shared ? ["Severity", "When shared", "Now", "Change"] : ["Severity", "Now"]}
@@ -444,11 +436,11 @@ function SeverityCard({ summary, shared }: Compare) {
   );
 }
 
-/** "50% fewer", "All fixed", "2 more" against the shared code, or the share of today's findings without it. */
+/** "50% fewer", "All gone", "2 more" against the shared code, or the share of today's findings without it. */
 function severityChange(now: number, before: number | undefined, total: number) {
   if (before === undefined) return total ? `${percent(now, total)}% of the findings` : "None";
   if (before === 0 && now === 0) return "None";
-  if (now === 0) return "All fixed";
+  if (now === 0) return "All gone";
   if (now < before) return `${percent(before - now, before)}% fewer`;
   if (now > before) return `${now - before} more`;
   return "No change";
@@ -503,7 +495,7 @@ function TimelineCard({
         <>
           <Timeline points={points} measure={measure} formatTime={formatTime} />
           {events.length === 1 && (
-            <p className="mt-2 text-xs text-muted-foreground">Fix or edit the code in the detector and the line grows with each change.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{canFix ? "Fix or edit" : "Edit"} the code in the detector and the line grows with each change.</p>
           )}
         </>
       )}
@@ -545,30 +537,20 @@ function CoverageCard({ summary, shared, autoFixed }: Compare & { autoFixed: num
   const how =
     autoFixed > removed
       ? `${autoFixed} fixed automatically, ${autoFixed - removed} added back by later edits`
-      : `${autoFixed} automatically, ${removed - autoFixed} by hand or by editing`;
+      : canFix
+        ? `${autoFixed} automatically, ${removed - autoFixed} by editing`
+        : "by editing the code";
   const meters = [
     ...(shared
       ? [
           {
-            label: "Fixed since it was shared",
+            label: canFix ? "Fixed since it was shared" : "Removed since it was shared",
             value: removed,
             total: shared.findings,
-            detail: shared.findings ? `${removed} of ${shared.findings}: ${how}` : "There were no findings to fix.",
+            detail: shared.findings ? `${removed} of ${shared.findings}: ${how}` : "There were no findings.",
           },
         ]
       : []),
-    {
-      label: "Can be fixed automatically now",
-      value: summary.autoFixable,
-      total: summary.findings,
-      detail: summary.findings ? `${summary.autoFixable} of ${summary.findings} findings: use Fix all in the detector` : "No findings left.",
-    },
-    {
-      label: "Have a step-by-step guide",
-      value: summary.guided,
-      total: summary.findings,
-      detail: summary.findings ? `${summary.guided} of ${summary.findings} findings need a decision from you` : "No findings left.",
-    },
     {
       label: "Checks passed",
       value: summary.checks.passed,
@@ -579,7 +561,7 @@ function CoverageCard({ summary, shared, autoFixed }: Compare & { autoFixed: num
   return (
     <ChartCard
       title="Progress"
-      description="How much is fixed, and how the rest can be fixed."
+      description="How much of the code is clean."
       table={
         <DataTable
           head={["Measure", "Count", "Out of", "Percent"]}
@@ -647,7 +629,7 @@ function ActivityTable({ session, formatTime }: { session: ActivitySession; form
           Activity
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          When the code was shared, edited and fixed, newest first. Edits close together count as one.
+          When the code was shared{canFix ? ", edited and fixed" : " and edited"}, newest first. Edits close together count as one.
         </p>
       </div>
       <div className="p-5">

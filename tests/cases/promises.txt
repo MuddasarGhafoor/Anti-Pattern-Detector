@@ -1,0 +1,485 @@
+=== Promise.resolve().then(): simple
+Promise.resolve(5).then((x) => x * 2).then(console.log);
+--- promise-resolve-then
+Promise.resolve(console.log(5 * 2));
+
+=== Promise.resolve().then(): fn ref
+return Promise.resolve(user).then(format);
+--- promise-resolve-then
+return Promise.resolve(format(user));
+
+=== Promise.resolve().then(): known promise
+const p = fetch("/a");
+Promise.resolve(p).then((r) => r.json());
+--- promise-resolve-then
+const p = fetch("/a");
+p.then((r) => r.json());
+
+=== Promise.resolve().then(): fetch
+Promise.resolve(fetch("/a")).then((r) => r.json());
+--- promise-resolve-then
+fetch("/a").then((r) => r.json());
+
+=== Promise.resolve().then(): unknown call
+Promise.resolve(load()).then(use);
+--- nothing
+
+=== Promise.resolve().then(): no value statement
+Promise.resolve().then(run);
+--- nothing
+
+=== Promise.resolve().then(): no value returned
+return Promise.resolve().then(() => compute());
+--- promise-resolve-then
+return Promise.resolve(compute());
+
+=== Promise.resolve().then(): with catch
+return Promise.resolve(text).then((t) => JSON.parse(t)).catch(() => null);
+--- promise-resolve-then
+return Promise.try((t) => JSON.parse(t), text).catch(() => null);
+
+=== Promise.resolve().then(): block
+const x = Promise.resolve(data).then((d) => {
+  const y = d.a + 1;
+  return y * 2;
+});
+--- promise-resolve-then
+const handleValue = (d) => {
+  const y = d.a + 1;
+  return y * 2;
+};
+const x = Promise.resolve(handleValue(data));
+
+=== Promise.resolve().then(): object literal use
+return Promise.resolve({ a: 1 }).then((o) => o.a);
+--- promise-resolve-then
+return Promise.resolve(({ a: 1 }).a);
+
+=== Promise.resolve().then(): param used twice
+return Promise.resolve(a + b).then((n) => n * n);
+--- promise-resolve-then
+const handleValue = (n) => n * n;
+return Promise.resolve(handleValue(a + b));
+
+=== Promise.resolve().then(): shadow
+return Promise.resolve(x).then((v) => list.map((x) => x + v));
+--- promise-resolve-then
+const handleValue = (v) => list.map((x) => x + v);
+return Promise.resolve(handleValue(x));
+
+=== Promise.resolve().then(): inside arrow
+const f = (v) => Promise.resolve(v).then((w) => { log(w); return w; });
+--- promise-resolve-then
+const f = (v) => Promise.resolve(((w) => { log(w); return w; })(v));
+
+=== Promise.resolve().then(): no params
+return Promise.resolve(value).then(() => go());
+--- promise-resolve-then
+return Promise.resolve(go());
+
+=== Promise.resolve().then(): side effect arg
+return Promise.resolve({ t: next() }).then(() => go());
+--- promise-resolve-then
+const handleValue = () => go();
+return Promise.resolve(handleValue({ t: next() }));
+
+=== Promise.resolve().then(): async callback
+return Promise.resolve(id).then(async (i) => { const r = await load(i); return r; });
+--- promise-resolve-then
+return (async (i) => { const r = await load(i); return r; })(id);
+
+=== one outcome: simple
+const p = new Promise((resolve) => resolve(1));
+--- executor-one-arg-used
+const p = Promise.resolve(1);
+
+=== one outcome: reject
+const p = new Promise((_, reject) => reject(new Error("x")));
+--- executor-one-arg-used
+const p = Promise.reject(new Error("x"));
+
+=== one outcome: timer
+const p = new Promise((resolve) => setTimeout(resolve, 100));
+--- nothing
+
+=== one outcome: event
+const p = new Promise((resolve) => { img.onload = () => resolve(img); });
+--- nothing
+
+=== one outcome: chain
+function f() {
+  return new Promise((resolve) => {
+    fetch("/a").then((r) => r.json()).then((data) => {
+      resolve(data.items);
+    });
+  });
+}
+--- executor-one-arg-used
+function f() {
+  return fetch("/a").then((r) => r.json()).then((data) => data.items);
+}
+
+=== one outcome: paths
+function f(a) {
+  return new Promise((resolve) => {
+    if (a) {
+      resolve(1);
+    } else {
+      resolve(2);
+    }
+  });
+}
+--- executor-one-arg-used
+function f(a) {
+  if (a) {
+    return Promise.resolve(1);
+  } else {
+    return Promise.resolve(2);
+  }
+}
+
+=== one outcome: early
+function f(a) {
+  return new Promise((resolve) => {
+    if (a) return resolve(1);
+    const b = a + 1;
+    resolve(b);
+  });
+}
+--- executor-one-arg-used
+function f(a) {
+  if (a) return Promise.resolve(1);
+  const b = a + 1;
+  return Promise.resolve(b);
+}
+
+=== one outcome: falls through
+function f(a) {
+  return new Promise((resolve) => {
+    if (a) resolve(1);
+    resolve(2);
+  });
+}
+--- nothing
+
+=== one outcome: async
+function f(a) {
+  return new Promise(async (resolve) => {
+    const r = await g(a);
+    resolve(r);
+  });
+}
+--- executor-one-arg-used
+function f(a) {
+  return (async () => {
+    const r = await g(a);
+    return r;
+  })();
+}
+
+=== one outcome: name clash
+function f(a) {
+  const b = 2;
+  const p = new Promise((resolve) => { const b = 1; resolve(b); });
+  return [p, b];
+}
+--- nothing
+
+=== one outcome: arrow
+const f = (a) => new Promise((resolve) => {
+  const b = a + 1;
+  resolve(b);
+});
+--- executor-one-arg-used
+const f = (a) => {
+  const b = a + 1;
+  return Promise.resolve(b);
+};
+
+=== one outcome: object
+const f = () => new Promise((resolve) => resolve({ a: 1 }));
+--- executor-one-arg-used
+const f = () => Promise.resolve({ a: 1 });
+
+=== one outcome: await
+async function f() { const r = await new Promise((resolve) => { const z = 1; resolve(z); }); return r; }
+--- executor-one-arg-used
+async function f() { const z = 1;
+const r = await Promise.resolve(z); return r; }
+
+=== one outcome: after resolve
+const p = new Promise((resolve) => { resolve(1); cleanup(); });
+--- nothing
+
+=== reaction: conditional
+p.then((r) => r.ok ? Promise.resolve(r.data) : Promise.reject(r));
+--- reaction-returns-promise
+p.then((r) => r.ok ? r.data : Promise.reject(r));
+
+=== reaction: block
+p.catch((e) => { log(e); return Promise.reject(e); });
+--- reaction-returns-promise
+p.catch((e) => { log(e); throw e; });
+
+=== reaction: arrow reject
+p.catch((e) => Promise.reject(new Error(e.message)));
+--- reaction-returns-promise
+p.catch((e) => { throw new Error(e.message); });
+
+=== reaction: object
+p.then(() => Promise.resolve({ a: 1 }));
+--- reaction-returns-promise
+p.then(() => ({ a: 1 }));
+
+=== reaction: none
+p.then(() => Promise.resolve());
+--- reaction-returns-promise
+p.then(() => {});
+
+=== reaction: in try
+p.then((x) => { try { return Promise.reject(x); } catch { return 1; } });
+--- nothing
+
+=== reaction: nested fn
+p.then((x) => list.map(() => Promise.resolve(1)));
+--- nothing
+
+=== reaction: finally
+p.finally(() => Promise.resolve(1));
+--- nothing
+
+=== explicit: simple
+const p = new Promise((resolve, reject) => load().then(resolve, reject));
+--- explicit-promise-constructor
+const p = load();
+
+=== explicit: body
+function f() {
+  return new Promise((resolve, reject) => {
+    const url = "/a";
+    axios.get(url).then((res) => {
+      if (res.ok) {
+        resolve(res.data);
+      } else {
+        reject(new Error("no"));
+      }
+    }).catch(reject);
+  });
+}
+--- explicit-promise-constructor
+function f() {
+  const url = "/a";
+  return axios.get(url).then((res) => {
+    if (res.ok) {
+      return res.data;
+    } else {
+      throw new Error("no");
+    }
+  });
+}
+
+=== explicit: transform catch
+function f() {
+  return new Promise((resolve, reject) => {
+    load().then((d) => resolve(d)).catch((e) => reject(new Error("bad: " + e)));
+  });
+}
+--- explicit-promise-constructor
+function f() {
+  return load().catch((e) => { throw new Error("bad: " + e); });
+}
+
+=== explicit: catch then logs
+function f() {
+  return new Promise((resolve, reject) => {
+    load().then((d) => { if (!d) reject(1); else resolve(d); }).catch((e) => { log(e); reject(e); });
+  });
+}
+--- nothing
+
+=== explicit: async try
+function f(id) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      const user = await load(id);
+      if (!user) {
+        return reject(new Error("none"));
+      }
+      resolve(user);
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+--- explicit-promise-constructor
+function f(id) {
+  return (async () => {
+    const user = await load(id);
+    if (!user) {
+      throw new Error("none");
+    }
+    return user;
+  })();
+}
+
+=== explicit: async catch different
+function f(id) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      const user = await load(id);
+      resolve(user);
+    } catch (error) {
+      console.error(error);
+      reject(new Error("x"));
+    }
+  });
+}
+--- explicit-promise-constructor
+function f(id) {
+  return (async () => {
+    try {
+      const user = await load(id);
+      return user;
+    } catch (error) {
+      console.error(error);
+      throw new Error("x");
+    }
+  })();
+}
+
+=== explicit: events
+const p = new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+--- nothing
+
+=== promisify: basic
+const fs = require("fs");
+function read(p) {
+  return new Promise((resolve, reject) => {
+    fs.readFile(p, "utf8", (err, data) => {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(data);
+      }
+    });
+  });
+}
+--- custom-promisification
+const { promisify } = require("node:util");
+const fs = require("fs");
+function read(p) {
+  return promisify(fs.readFile)(p, "utf8");
+}
+
+=== promisify: method
+function query(sql, args) {
+  return new Promise((resolve, reject) => {
+    db.query(sql, args, (err, rows) => {
+      if (err) return reject(err);
+      return resolve(rows);
+    });
+  });
+}
+--- custom-promisification
+import { promisify } from "node:util";
+
+function query(sql, args) {
+  return promisify(db.query).call(db, sql, args);
+}
+
+=== promisify: ternary
+const hash = (p) => new Promise((resolve, reject) => bcrypt.hash(p, 10, (err, h) => err ? reject(err) : resolve(h)));
+--- custom-promisification
+import { promisify } from "node:util";
+
+const hash = (p) => promisify(bcrypt.hash).call(bcrypt, p, 10);
+
+=== promisify: extra
+import util from "util";
+import fs from "fs";
+export function readJson(path) {
+  return new Promise((resolve, reject) => {
+    const full = path + ".json";
+    fs.readFile(full, (err, data) => {
+      if (err) {
+        console.error(err);
+        reject(new Error("Could not read"));
+        return;
+      }
+      const text = data.toString();
+      resolve(JSON.parse(text));
+    });
+  });
+}
+--- custom-promisification
+import util, { promisify } from "util";
+import fs from "fs";
+export function readJson(path) {
+  const full = path + ".json";
+  return promisify(fs.readFile)(full).then((data) => {
+    const text = data.toString();
+    return JSON.parse(text);
+  }, (err) => {
+    console.error(err);
+    throw new Error("Could not read");
+  });
+}
+
+=== promisify: no result
+const fs = require("fs");
+const rm = (p) => new Promise((resolve, reject) => { fs.unlink(p, (err) => { if (err) reject(err); else resolve(); }); });
+--- custom-promisification
+const { promisify } = require("node:util");
+const fs = require("fs");
+const rm = (p) => promisify(fs.unlink)(p);
+
+=== promisify: falls through
+const rm = (p) => new Promise((resolve, reject) => { fs.unlink(p, (err) => { if (err) reject(err); resolve(); }); });
+--- custom-promisification
+import { promisify } from "node:util";
+
+const rm = (p) => promisify(fs.unlink).call(fs, p);
+
+=== promisify: exec
+const run = (c) => new Promise((resolve, reject) => { exec(c, (err, out) => err ? reject(err) : resolve(out)); });
+--- nothing
+
+=== promisify: this
+class Db { get(k) { return new Promise((res, rej) => { this.client.get(k, (err, v) => { if (err) rej(err); else res(v); }); }); } }
+--- custom-promisification
+import { promisify } from "node:util";
+
+class Db { get(k) { return promisify(this.client.get).call(this.client, k); } }
+
+=== promisify: plain
+const p = new Promise((resolve, reject) => { loadUser(id, (err, user) => { if (err) { return reject(err); } resolve(user.name); }); });
+--- custom-promisification
+import { promisify } from "node:util";
+
+const p = promisify(loadUser)(id).then((user) => user.name);
+
+=== license comment
+// @ts-check
+/* License */
+import fs from "fs";
+const r = (p) => new Promise((resolve, reject) => fs.readFile(p, (e, d) => (e ? reject(e) : resolve(d))));
+--- custom-promisification
+// @ts-check
+/* License */
+import { promisify } from "node:util";
+import fs from "fs";
+const r = (p) => promisify(fs.readFile)(p);
+
+=== several anti-patterns inside each other
+async function getAll(ids) {
+  const out = [];
+  for (const id of ids) {
+    out.push(await new Promise((resolve, reject) => { api.get(id).then((r) => resolve(r.data)).catch(reject); }));
+  }
+  return await Promise.resolve(out).then((o) => o.length);
+}
+--- loop-over-array-with-await explicit-promise-constructor async-function-awaited-return promise-resolve-then
+async function getAll(ids) {
+  const out = await Promise.all(ids.map((id) => api.get(id).then((r) => r.data)));
+  return Promise.resolve(out.length);
+}

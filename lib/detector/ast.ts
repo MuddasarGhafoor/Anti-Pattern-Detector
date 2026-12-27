@@ -271,3 +271,58 @@ export function needsParensAsArrow(path: NodePath): boolean {
     parent.isAwaitExpression()
   );
 }
+
+/** Whether the code has TypeScript syntax (pasted JavaScript is read by the TypeScript parser too). */
+export function hasTypes(ast: t.File): boolean {
+  let found = false;
+  t.traverseFast(ast, (node) => {
+    if (node.type.startsWith("TS")) found = true;
+  });
+  return found;
+}
+
+/** Whether an identifier with one of these names appears anywhere in the node. */
+export function mentions(node: t.Node | null | undefined, names: { has(name: string): boolean }): boolean {
+  if (!node) return false;
+  let found = false;
+  t.traverseFast(node, (inner) => {
+    if (t.isIdentifier(inner) && names.has(inner.name)) found = true;
+  });
+  return found;
+}
+
+/** An expression that reads the same however often it's written: a name, a member chain or a literal. */
+export function isSimple(node: t.Node): boolean {
+  const value = unwrap(node);
+  return memberChain(value) !== null || (t.isLiteral(value) && !t.isTemplateLiteral(value));
+}
+
+/** The property name of a member, object key or JSX attribute, when it's written out. */
+export function keyName(key: t.Node): string | null {
+  if (t.isIdentifier(key)) return key.name;
+  if (t.isStringLiteral(key)) return key.value;
+  return null;
+}
+
+/** The text of a string literal or a template literal without `${}` parts. */
+export function staticString(node: t.Node | null | undefined): string | null {
+  if (!node) return null;
+  const value = unwrap(node);
+  if (t.isStringLiteral(value)) return value.value;
+  if (t.isTemplateLiteral(value) && value.expressions.length === 0) return value.quasis[0].value.cooked ?? null;
+  return null;
+}
+
+/** The value a `const` name was given, or the node itself. */
+export function resolveConst(path: NodePath, node: t.Node): t.Node {
+  const value = unwrap(node);
+  if (!t.isIdentifier(value)) return value;
+  const binding = path.scope.getBinding(value.name);
+  if (!binding?.constant || !binding.path.isVariableDeclarator() || !t.isIdentifier(binding.path.node.id)) return value;
+  return binding.path.node.init ? unwrap(binding.path.node.init) : value;
+}
+
+/** Whether `name` refers to the global (not a local variable with the same name). */
+export function isGlobal(path: NodePath, name: string) {
+  return !path.scope.hasBinding(name, { noGlobals: true });
+}

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ListChecks, WandSparkles } from "lucide-react";
 import { Container } from "@/components/container";
 import { GitHubMark } from "@/components/github-mark";
 import { LinkedInMark } from "@/components/linkedin-mark";
@@ -13,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { antiPatterns } from "@/content/anti-patterns";
 import { repoLink, site } from "@/content/site";
 import { team, type Member } from "@/content/team";
+import { canFix } from "@/lib/edition";
 import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
 
@@ -22,18 +22,18 @@ export const metadata: Metadata = pageMetadata({
   description: `The four members of the ${site.course} group behind the Anti-Pattern Detector.`,
 });
 
-const fixable = antiPatterns.filter((pattern) => pattern.autoFix).length;
-
 const assignments = [
   {
-    label: "Assignment 1",
+    label: "Assignment 3",
     title: "Detection",
-    text: "Paste code or upload a file, and the tool shows every anti-pattern it contains: where it is, why it's a problem and how to fix it.",
+    text: "Paste code or upload a file, and the tool shows every anti-pattern in it: where it is and why it's a problem.",
+    isThis: !canFix,
   },
   {
-    label: "Assignment 2",
+    label: "Assignment 4",
     title: "Refactoring",
-    text: `Remove the anti-patterns. ${fixable} of the 20 have automatic fixes (one at a time or all at once), with a before and after comparison. The other ${antiPatterns.length - fixable} have step-by-step guides written for your own code.`,
+    text: "The same detection, and an automatic fix for each of the 20 anti-patterns, one at a time or all at once, with a comparison of the code before and after.",
+    isThis: canFix,
   },
 ];
 
@@ -76,8 +76,8 @@ export default function TeamPage() {
           <p className="font-mono text-xs text-muted-foreground">Team</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Who built it</h1>
           <p className="mt-4 max-w-2xl text-pretty text-muted-foreground">
-            A {site.course} group project at {site.university}. Each member researched five anti-patterns and wrote
-            their detection rules, automatic fixes and catalog pages.
+            A {site.course} group project at {site.university}. Each member worked on five anti-patterns from
+            research papers: the detection rules{canFix && ", the automatic fixes"} and the catalog pages.
           </p>
 
           <ul className="mt-10 grid gap-4 md:grid-cols-2">
@@ -112,11 +112,7 @@ export default function TeamPage() {
                             <SeverityDot severity={pattern.severity} />
                             <span className="group-hover:underline">{pattern.name}</span>
                           </span>
-                          {pattern.autoFix ? (
-                            <WandSparkles aria-label="Has an automatic fix" className="size-3.5 shrink-0 text-muted-foreground" />
-                          ) : (
-                            <ListChecks aria-label="Has a step-by-step guide" className="size-3.5 shrink-0 text-muted-foreground" />
-                          )}
+                          <span className="text-xs text-muted-foreground">{pattern.category}</span>
                         </Link>
                       </li>
                     ))}
@@ -136,11 +132,14 @@ export default function TeamPage() {
           </ul>
         </Container>
 
-        <Section eyebrow="The brief" title="Two assignments, one tool">
+        <Section eyebrow="The brief" title="Two assignments, one project">
           <ol className="grid gap-4 md:grid-cols-2">
             {assignments.map((assignment) => (
               <li key={assignment.label} className="rounded-xl border bg-card p-6">
-                <p className="font-mono text-xs text-muted-foreground">{assignment.label}</p>
+                <p className="text-xs text-muted-foreground">
+                  {assignment.label}
+                  {assignment.isThis && <span className="font-medium text-primary"> · this site</span>}
+                </p>
                 <h3 className="mt-2 font-semibold">{assignment.title}</h3>
                 <p className="mt-2 text-sm text-pretty text-muted-foreground">{assignment.text}</p>
               </li>
