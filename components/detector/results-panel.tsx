@@ -3,7 +3,6 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
-  ChartColumn,
   CircleCheck,
   ClipboardCopy,
   FileCodeCorner,
@@ -14,12 +13,11 @@ import { antiPatternById, antiPatternIds, antiPatterns, type Severity } from "@/
 import { team, type MemberId } from "@/content/team";
 import { InlineCode } from "@/components/inline-code";
 import { SeverityDot, SeverityLabel } from "@/components/severity";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding, ParseError } from "@/lib/detector/types";
-import { cn } from "@/lib/utils";
 
 export type MemberFilter = "all" | MemberId;
 
@@ -31,7 +29,7 @@ type ResultsPanelProps = {
   filter: MemberFilter;
   onFilterChange: (filter: MemberFilter) => void;
   onReveal: (finding: Finding) => void;
-  onCopyReport: () => void;
+  onCopyFindings: () => void;
   onShowError: (error: ParseError) => void;
   onLoadExample: () => void;
 };
@@ -67,7 +65,7 @@ function FindingRow({ finding, onReveal }: { finding: Finding; onReveal: (findin
   );
 }
 
-/** Findings grouped by member and anti-pattern, with filters and a copyable report. */
+/** Findings grouped by member and anti-pattern, with filters and a button to copy them. */
 export function ResultsPanel({
   result,
   settings,
@@ -75,7 +73,7 @@ export function ResultsPanel({
   filter,
   onFilterChange,
   onReveal,
-  onCopyReport,
+  onCopyFindings,
   onShowError,
   onLoadExample,
 }: ResultsPanelProps) {
@@ -113,19 +111,11 @@ export function ResultsPanel({
           <div className="flex items-center gap-1.5">
             <Tooltip>
               <TooltipTrigger
-                render={<Link href="/report" aria-label="Quality report" className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }))} />}
-              >
-                <ChartColumn />
-              </TooltipTrigger>
-              <TooltipContent>Open the quality report</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={<Button variant="ghost" size="icon-sm" aria-label="Copy report" disabled={!result} onClick={onCopyReport} />}
+                render={<Button variant="ghost" size="icon-sm" aria-label="Copy findings" disabled={!result} onClick={onCopyFindings} />}
               >
                 <ClipboardCopy />
               </TooltipTrigger>
-              <TooltipContent>Copy a Markdown report</TooltipContent>
+              <TooltipContent>Copy the findings as Markdown</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -218,7 +208,7 @@ export function ResultsPanel({
                     <div key={pattern.id} className="overflow-hidden rounded-xl border bg-card">
                       <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-3 py-2">
                         <Link
-                          href={`/anti-patterns/${pattern.id}`}
+                          href={`/guide#${pattern.id}`}
                           className="group inline-flex items-center gap-1 text-sm font-medium hover:underline"
                         >
                           {pattern.name}

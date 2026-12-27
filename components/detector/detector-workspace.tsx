@@ -11,7 +11,6 @@ import { CodeEditor, type CodeEditorHandle } from "@/components/detector/code-ed
 import { ExamplesMenu } from "@/components/detector/examples-menu";
 import { ResultsPanel, type MemberFilter } from "@/components/detector/results-panel";
 import { SettingsDialog } from "@/components/detector/settings-dialog";
-import { useActivityLog, type Arrival, type PendingChange } from "@/components/detector/use-activity-log";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,7 +18,6 @@ import { analyze } from "@/lib/detector/analyze";
 import { buildReport, plainMessage } from "@/lib/detector/report";
 import { normalizeSettings, type DetectorSettings } from "@/lib/detector/settings";
 import type { AnalysisResult, Finding } from "@/lib/detector/types";
-import { hashCode } from "@/lib/activity";
 import { readJSON, storageKeys, writeJSON } from "@/lib/storage";
 
 const CODE_KEY = storageKeys.code;
@@ -43,11 +41,7 @@ type Initial = {
   example: Sample | null;
   /** The user's own saved code that a `?example=` link replaced. */
   replaced: { code: string; fileName: string } | null;
-  /** Where the code came from, for the activity history. */
-  arrival: Arrival;
 };
-
-const exampleLabel = (sample: Sample) => `Loaded the “${sample.title}” example`;
 
 function loadInitial(exampleId: string | null): Initial {
   const saved = readJSON(CODE_KEY) as { code?: unknown; fileName?: unknown } | null;
@@ -62,7 +56,6 @@ function loadInitial(exampleId: string | null): Initial {
       fileName: example.fileName,
       example,
       replaced: own ? { code: savedCode, fileName: savedName } : null,
-      arrival: { source: "example", label: exampleLabel(example), fresh: true },
     };
   }
   if (savedCode !== null) {
@@ -71,7 +64,6 @@ function loadInitial(exampleId: string | null): Initial {
       fileName: savedName,
       example: null,
       replaced: null,
-      arrival: { source: "saved", label: "Code saved in this browser", fresh: false },
     };
   }
   return {
@@ -79,7 +71,6 @@ function loadInitial(exampleId: string | null): Initial {
     fileName: tourSample.fileName,
     example: null,
     replaced: null,
-    arrival: { source: "example", label: exampleLabel(tourSample), fresh: false },
   };
 }
 
@@ -135,14 +126,13 @@ export function DetectorWorkspace() {
   const stale = analysis.code !== code || analysis.fileName !== fileName || analysis.settings !== settings;
   const result = analysis.result;
   const typescript = result?.ok ? result.language === "typescript" : /\.[cm]?tsx?$/i.test(fileName);
-  const activity = useActivityLog(analysis, initial.arrival);
 
   useEffect(() => {
     codeRef.current = code;
     fileNameRef.current = fileName;
   }, [code, fileName]);
 
-  // Save right away when leaving the page (the report reads the saved code).
+  // Save right away when leaving the page, so the code is still here after a look at the guide.
   useEffect(() => {
     const latest = { code: codeRef, fileName: fileNameRef };
     return () => writeJSON(CODE_KEY, { code: latest.code.current, fileName: latest.fileName.current });
@@ -177,19 +167,13 @@ export function DetectorWorkspace() {
         action: {
           label: "Bring mine back",
           onClick: () => {
-            const saved = activity.saved();
-            activity.expect(
-              saved && saved.codeHash === hashCode(replaced.code)
-                ? { kind: "resume", session: saved, label: "Brought back your code" }
-                : { kind: "shared", source: "restored", label: "Brought back your code" },
-            );
             setCode(replaced.code);
             setFileName(replaced.fileName);
           },
         },
       });
     }
-  }, [initial, activity]);
+  }, [initial]);
 
   /** Swaps in new code (example, upload) and checks it right away. */
   function replaceCode(next: string, nextFileName = fileName) {
@@ -205,11 +189,10 @@ export function DetectorWorkspace() {
 
   /**
    * Starts over with new code and no filter. Offers Undo when it replaced the
-   * user's own code. `change` tells the activity history what happened (a new start or a restore).
+   * user's own code.
    */
-  function startWith(next: string, nextFileName: string, message?: string, change?: PendingChange) {
-    const previous = { code, fileName, session: activity.current() };
-    if (change) activity.expect(change);
+  function startWith(next: string, nextFileName: string, message?: string) {
+    const previous = { code, fileName };
     replaceCode(next, nextFileName);
     setFilter("all");
     const own = previous.code.trim() !== "" && !samples.some((sample) => sample.code === previous.code);
@@ -219,11 +202,6 @@ export function DetectorWorkspace() {
           ? {
               label: "Undo",
               onClick: () => {
-                activity.expect(
-                  previous.session
-                    ? { kind: "resume", session: previous.session, label: "Undid the change" }
-                    : { kind: "shared", source: "restored", label: "Brought back your code" },
-                );
                 setCode(previous.code);
                 setFileName(previous.fileName);
               },
@@ -235,7 +213,6 @@ export function DetectorWorkspace() {
 
   /** A paste replaced all the code: treat it like opening a new file. */
   function pastedNewCode() {
-    activity.expect({ kind: "shared", source: "paste", label: "Pasted code" });
     setFilter("all");
   }
 
@@ -248,7 +225,7 @@ export function DetectorWorkspace() {
       toast.error("That file is larger than 512 KB. Try a smaller file.");
       return;
     }
-    startWith(await file.text(), file.name, `Opened ${file.name}`, { kind: "shared", source: "upload", label: `Uploaded ${file.name}` });
+    startWith(await file.text(), file.name, `Opened ${file.name}`);
   }
 
   /** The same finding in an up-to-date analysis (the code may have changed since it was shown). */
@@ -330,9 +307,7 @@ export function DetectorWorkspace() {
               className="pl-8 font-mono text-xs"
             />
           </div>
-          <ExamplesMenu
-            onSelect={(sample) => startWith(sample.code, sample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(sample) })}
-          />
+          <ExamplesMenu onSelect={(sample) => startWith(sample.code, sample.fileName)} />
           <Button variant="outline" onClick={() => fileInput.current?.click()}>
             <Upload />
             Upload
@@ -431,11 +406,9 @@ export function DetectorWorkspace() {
         filter={filter}
         onFilterChange={setFilter}
         onReveal={reveal}
-        onCopyReport={() => result && void copy(buildReport(fileName, result), "Report copied as Markdown")}
+        onCopyFindings={() => result && void copy(buildReport(fileName, result), "Findings copied as Markdown")}
         onShowError={(error) => editor.current?.reveal(error.offset, error.offset)}
-        onLoadExample={() =>
-          startWith(tourSample.code, tourSample.fileName, undefined, { kind: "shared", source: "example", label: exampleLabel(tourSample) })
-        }
+        onLoadExample={() => startWith(tourSample.code, tourSample.fileName)}
       />
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onChange={updateSettings} />

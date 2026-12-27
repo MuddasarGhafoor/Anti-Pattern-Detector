@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { antiPatternById, antiPatternIds, antiPatterns } from "@/content/anti-patterns";
-import { exampleSnippet, heroSnippet } from "@/content/home";
 import { paperById } from "@/content/papers";
 import { cleanSample, memberSamples, patternSamples, tourSample } from "@/content/samples";
 import { team } from "@/content/team";
@@ -66,10 +65,6 @@ describe("example files", () => {
   it("has a clean file without findings", () => assert.deepEqual(idsIn(cleanSample.code, cleanSample.fileName), []));
 
   it("has one example per anti-pattern", () => assert.equal(patternSamples.length, 20));
-
-  it("finds something in both examples on the home page", () => {
-    for (const { code, fileName } of [heroSnippet, exampleSnippet]) assert.ok(idsIn(code, fileName).length >= 4, fileName);
-  });
 });
 
 describe("findings", () => {

@@ -3,8 +3,6 @@ export const storageKeys = {
   /** The code in the detector and its file name. */
   code: "apd2-code",
   settings: "apd2-settings",
-  /** The history of the code, for the report page. */
-  session: "apd2-session",
 } as const;
 
 /** Small JSON helpers for localStorage that never throw (private mode, full storage, bad data). */

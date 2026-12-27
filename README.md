@@ -26,11 +26,11 @@ Paste code or upload a file to see every place it uses one of 20 anti-patterns f
   <img src="docs/screenshots/detector.png" alt="The detector: code with underlined findings on the left, and the findings grouped by member on the right" width="100%" />
 </p>
 
-| Quality report | Catalog |
+| Guide | Research papers |
 | :---: | :---: |
-| ![The quality report with score, findings by severity and findings over time](docs/screenshots/report.png) | ![The 20 anti-patterns grouped by member](docs/screenshots/catalog.png) |
-| **An anti-pattern page (dark mode)** | **Home** |
-| ![The Loop Over Array With Await page with the finding marked in the example](docs/screenshots/pattern-dark.png) | ![The home page with a live analysis of an example](docs/screenshots/home.png) |
+| ![The guide: the members, each with their five anti-patterns](docs/screenshots/guide.png) | ![The three research papers with the anti-patterns from each](docs/screenshots/papers.png) |
+| **An anti-pattern in the guide (dark mode)** | **The detector (dark mode)** |
+| ![Use of Weak Cryptography opened in the guide, with the findings marked in the example](docs/screenshots/pattern-dark.png) | ![The detector with a React example](docs/screenshots/detector-dark.png) |
 
 ## Table of contents
 
@@ -77,7 +77,7 @@ Every anti-pattern comes from one of these papers.
 
 ## The 20 anti-patterns
 
-The names link to the detection rules. Every anti-pattern also has its own page on the site, with an example, why it's a problem and how it's found.
+The names link to the detection rules. The [guide](https://anti-pattern-detector.vercel.app/guide) on the site explains each one, with an example, why it's a problem and how it's found.
 
 | # | Anti-pattern | Member | Severity | Paper |
 | ---: | --- | --- | --- | :---: |
@@ -109,13 +109,20 @@ Severity: high is for security holes and slow loops, medium for wasted work and 
 ### Findings
 
 - Paste code, upload a file or drop one on the editor (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, up to 512 KB).
-- Findings are underlined in the editor with a message on hover, and listed in a panel grouped by member and anti-pattern, with their severity and a link to the anti-pattern's page.
-- Filter the list by member, turn single anti-patterns off, and copy a Markdown report of all findings.
-- Ready-made examples: a file with something from every member, one file per member with all five of their anti-patterns, a clean file, and the 20 catalog examples.
+- Findings are underlined in the editor with a message on hover, and listed in a panel grouped by member and anti-pattern, with their severity and a link to its explanation in the guide.
+- Filter the list by member, turn single anti-patterns off, and copy all findings as Markdown.
+- Ready-made examples: a file with something from every member, one file per member with all five of their anti-patterns, a clean file, and one example for each of the 20 anti-patterns.
 
-### Quality report
+### Guide
 
-The Report page shows a score out of 100 with a grade, the findings by severity, member and anti-pattern, a chart over time and the history of changes. Every chart has a table view. The report can be downloaded as Markdown or printed.
+The [guide](https://anti-pattern-detector.vercel.app/guide) has everything about the project on one page:
+
+- the four members, with their profiles and their five anti-patterns
+- each anti-pattern with an example checked by the real rule, why it's a problem and how it's found
+- the three research papers, with links and the anti-patterns that come from each
+- both assignments
+
+The button in the header opens the fixer in a new tab.
 
 ## Getting started
 
@@ -140,7 +147,7 @@ Open [http://localhost:3000](http://localhost:3000). No environment variables ar
 | `pnpm test` | Run the tests |
 | `pnpm clean` | Delete `.next` |
 
-[`/detector?example=tour`](https://anti-pattern-detector.vercel.app/detector?example=tour) opens an example straight away. Instead of `tour`, use `clean`, a member (`muddasar`, `nafeesa`, `abeera`, `daniyal`) or any anti-pattern's id, like `loop-over-array-with-await`.
+[`/?example=tour`](https://anti-pattern-detector.vercel.app/?example=tour) opens an example straight away. Instead of `tour`, use `clean`, a member (`muddasar`, `nafeesa`, `abeera`, `daniyal`) or any anti-pattern's id, like `loop-over-array-with-await`.
 
 ## How it's built
 
@@ -149,32 +156,31 @@ flowchart LR
     code[Your code] --> parse[Babel parser<br/>syntax tree and scopes]
     parse --> rules[20 rules<br/>lib/rules]
     rules --> findings[Findings]
-    findings --> ui[Editor marks,<br/>results and report]
+    findings --> ui[Editor marks,<br/>list of findings]
 ```
 
 1. **Parse** (`lib/detector/parse.ts`): Babel reads the code. Small syntax problems are shown as warnings; a real syntax error is shown at its line.
 2. **Detect** (`lib/rules/`): each rule walks the syntax tree and returns hits: a message, a range and a `target`, what the rule learned about that code.
 3. **Show** (`components/detector/`): the findings are marked in the editor and listed by member.
-4. **Report** (`lib/activity.ts`, `lib/detector/quality.ts`): the history is kept in the browser, and combined with a fresh analysis on the report page.
 
 | Layer | Technology |
 | --- | --- |
 | Framework | [Next.js 16](https://nextjs.org) (App Router, static pages), React 19, TypeScript (strict) |
 | Analysis | [Babel 8](https://babeljs.io) (`@babel/parser`, `@babel/traverse`, `@babel/types`) |
 | Editor | [CodeMirror 6](https://codemirror.net) |
-| UI | [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Base UI, [lucide](https://lucide.dev) icons, [Motion](https://motion.dev), [Sonner](https://sonner.emilkowal.ski) |
+| UI | [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Base UI, [lucide](https://lucide.dev) icons, [Sonner](https://sonner.emilkowal.ski) |
 | Tests | Node's test runner through [tsx](https://tsx.is) |
 
 ```text
-app/                       # Pages: home, detector, anti-patterns (and one page each), report, team
-components/                # The detector, the report with its charts, code blocks, shared UI
+app/                       # Two pages: the detector (home) and the guide
+components/                # The detector, the guide, code blocks, shared UI
 content/
 ├── anti-patterns.ts       # The 20 anti-patterns: text, examples and their paper
 ├── papers.ts              # The three papers
 ├── samples.ts             # Example files for the detector
-└── team.ts, home.ts, site.ts
+└── team.ts, site.ts
 lib/
-├── detector/              # The engine: parse, analyze, helpers for promises and React, score, report
+├── detector/              # The engine: parse, analyze, helpers for promises and React, findings as Markdown
 └── rules/<member>/        # One detection rule per anti-pattern
 tests/
 ├── cases/*.txt            # About 150 small pieces of code with what should be found
@@ -185,7 +191,7 @@ tests/
 
 Each member's rules live in their own folder, so members can work without touching each other's files.
 
-1. **The text** is one entry in `content/anti-patterns.ts`. The catalog page is built from it.
+1. **The text** is one entry in `content/anti-patterns.ts`. The guide is built from it.
 2. **The rule** is `lib/rules/<member>/<anti-pattern>.ts`:
 
    ```ts
@@ -206,7 +212,7 @@ Each member's rules live in their own folder, so members can work without touchi
 
 - every rule finds its own anti-pattern in the example on its page, and nothing else
 - about 150 small pieces of code give the right findings, including code that looks like an anti-pattern but isn't
-- the example files, settings, score, grades, history and reports work as described
+- the example files, the settings and the copied Markdown work as described
 
 Before pushing, run the full check:
 
